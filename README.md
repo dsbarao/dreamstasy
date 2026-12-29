@@ -16,6 +16,7 @@ Um servidor de filmes e séries que se instala sozinho: você escolhe **um usuá
 | Bazarr | buscar legendas em português e inglês |
 | Ajudante de legendas | conferir cada legenda com o som, acertar o tempo e, se você quiser, traduzir com IA |
 | Prowlarr | procurar nas fontes que você adicionar |
+| FlareSolverr | abrir as fontes protegidas pelo Cloudflare; trabalha sozinho, sem tela |
 | qBittorrent | baixar |
 
 ## Instalar
@@ -101,10 +102,10 @@ Os vídeos nunca são apagados.
 
 - As chaves entre os programas são criadas na sua máquina e não aparecem na tela.
 - A página de instalação roda sem poder de administrador, só aceita quem tem o código do endereço e fecha sozinha no fim. A senha passa pela sua rede sem criptografia, como no uso normal desses programas: instale em uma rede de confiança.
-- A página inicial lê as chaves de quatro programas na própria máquina e não as mostra. Ela não consegue alterar os arquivos deles.
+- A página inicial lê as chaves de cinco programas na própria máquina e não as mostra. Ela não consegue alterar os arquivos deles.
 - O instalador não abre portas no roteador e não envia dados sobre você. Uma vez por dia, com a página inicial aberta, ela lê no site do projeto o número da versão mais nova.
 - Legendas vêm de sites que não pedem conta. Para séries há português; para filmes, quase só inglês. Para filmes em português, use o quadro "Legendas em português" da página inicial para entrar na sua conta gratuita do [OpenSubtitles](https://www.opensubtitles.com/). É opcional; a senha dela fica guardada no Bazarr, na sua máquina, e entra na cópia de segurança.
-- Nenhuma fonte de busca vem pronta. Adicione só as que você tem direito de usar.
+- Nenhuma fonte de busca vem pronta. Adicione só as que você tem direito de usar. Cada fonte nova ganha sozinha a etiqueta `flaresolverr`, e ele só entra em ação se o site pedir. Alguns sites o recusam mesmo assim. Para uma fonte não passar por ele, tire a etiqueta dela no Prowlarr.
 - Ao baixar por torrent, você também envia o arquivo a outras pessoas e responde pelo que compartilha.
 
 ## Para quem desenvolve

@@ -51,7 +51,7 @@ class Inicio(unittest.TestCase):
         for c in ("", "dreamstasy=", "dreamstasy=errado", 'a=";;b', "dreamstasy=" + "0" * 64):
             self.cookie = c; self.assertEqual(self.pede("/situacao")[0], 401, c)
             for x in ("/importar", "/procurar", "/conta", "/dispensar", "/sair"): self.assertEqual(self.pede(x, {"a": 1})[0], 401)
-        self.assertEqual([p for p in self.m.pedidos if p[0] != "jellyfin"], [])
+        self.assertEqual([p for p in self.m.pedidos if p[0] not in ("jellyfin", "prowlarr")], [])
 
     def test_entrar_e_sair(self):
         self.assertEqual(self.entra(s="errada")[0], 403); self.assertEqual(self.entra("visita")[0], 403); self.assertFalse(self.cookie)
@@ -125,6 +125,14 @@ class Inicio(unittest.TestCase):
         self.assertEqual(self.ve()["ajudante"], {"ia": {"fase": "ligada", "fila": 1}, "agora": None, "conferindo": None, "certas": 3, "corrigidas": 1, "feitas": 2})
         e = self.espera(lambda: (lambda l: l if l["total"] == 2 else None)(self.ve()["legendas"])); self.assertEqual(e["lista"], [{"id": "serie-9", "nome": "Pioneer One", "com": 4, "de": 6}])
 
+    def test_fontes_passam_pelo_flaresolverr_sozinhas(self):
+        p = self.m.prowlarr; self.espera(lambda: p["indexer"][0]["tags"]); e = p["tag"][0]["id"]; self.assertEqual((p["tag"][0]["label"], len(p["indexerProxy"])), ("flaresolverr", 1))
+        self.assertEqual(p["indexerProxy"][0]["tags"], [e]); self.assertEqual({x["name"]: x["value"] for x in p["indexerProxy"][0]["fields"]}["host"], "http://flaresolverr:8191/")
+        self.assertEqual([x["tags"] for x in p["indexer"]], [[e], [7, e]]); time.sleep(1); p["indexer"][0]["tags"] = []      # a pessoa tirou: fica sem
+        p["indexerstatus"] = [{"indexerId": 3}, {"indexerId": 2}]; p["indexer"].append({"id": 3, "tags": []}); self.espera(lambda: p["indexer"][2]["tags"] == [e]); time.sleep(1.2)
+        self.assertEqual(p["indexerstatus"], [{"indexerId": 2}]); self.assertEqual({x["name"] for x in p["command"]}, {"ApplicationIndexerSync"}); n = len(p["command"]); time.sleep(1); self.assertEqual(len(p["command"]), n)   # so a nova sai do castigo, e depois fica quieto
+        self.assertEqual([x["tags"] for x in p["indexer"]], [[], [7, e], [e]]); self.assertEqual(len(p["tag"]), 1); self.assertEqual(len(p["indexerProxy"]), 1)
+
     def test_avisa_versao_nova(self):
         self.entra(); v = self.espera(lambda: (lambda v: v if v and v["nova"] else None)(self.ve()["versao"]))
         n = json.load(open(RAIZ + "/pagina/novidades.json")); self.assertEqual(n["versao"], open(RAIZ + "/versao").read().strip())
@@ -158,7 +166,7 @@ class Inicio(unittest.TestCase):
         self.m.fora.clear(); self.espera(lambda: (lambda e: e["downloads"].get("lista") and e["legendas"].get("lista") and e["programas"]["Sonarr"])(self.ve()))
 
     def test_so_pergunta_quando_alguem_olha(self):
-        time.sleep(.5); self.assertEqual(self.m.pedidos, [])
+        time.sleep(.5); self.assertEqual([p for p in self.m.pedidos if p[0] != "prowlarr"], [])
 
     def test_onde_procurar_a_versao(self):
         funcao = re.search(r"^fonte_de\(\).*?^}", open(RAIZ + "/instalar.sh").read(), re.S | re.M)[0]

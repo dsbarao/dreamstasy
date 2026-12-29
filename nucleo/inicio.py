@@ -16,6 +16,7 @@ olhando = threading.Event()
 estado = {"downloads": None, "legendas": None, "disco": None, "fontes": None, "programas": {}, "versao": None}
 NOVIDADES = os.path.join(os.path.dirname(PAGINA), "novidades.json")
 GUARDA = os.path.join(prepara.CONFIG, "inicio", "dispensados.json")
+FONTES = os.path.join(prepara.CONFIG, "inicio", "fontes.json")
 TELA = os.path.join(prepara.CONFIG, "legendas", "tela.json")
 sessoes, erradas = {}, {}   # resumo do cookie -> ultimo uso; endereco -> (quantas, quando)
 ultimo_olhar = 0.0
@@ -264,6 +265,41 @@ def pede_conta(u, s):
     return 200, {}
 
 
+def cuida_das_fontes():
+    """Toda fonte nova do Prowlarr ganha uma vez a etiqueta do FlareSolverr. Ele so entra em acao se o site pedir, e quem tirar a etiqueta fica sem ela."""
+    try:
+        with open(FONTES, encoding="utf-8") as f:
+            vistas = set(json.load(f))
+    except (OSError, ValueError, TypeError):
+        vistas = set()
+    recentes = {}                                            # fonte -> quantas olhadas ainda merece
+    while True:
+        try:
+            e = c.flare_cria(); agora = c.arr("prowlarr", "/indexer")
+            novas = [x["id"] for x in agora if x["id"] not in vistas]
+            if faltam := [x["id"] for x in agora if x["id"] in novas and e not in x["tags"]]:
+                c.arr("prowlarr", "/indexer/bulk", "PUT", {"ids": faltam, "tags": [e], "applyTags": "add"})
+                recentes |= dict.fromkeys(faltam, 6)
+            if vistas != {x["id"] for x in agora}:
+                vistas = {x["id"] for x in agora}
+                prepara.grava_novo(FONTES, json.dumps(sorted(vistas)))
+            # ao salvar, antes da etiqueta, o Prowlarr tenta ligar a fonte ao Radarr e ao Sonarr, falha, pode po-la de castigo e nao repete.
+            # Aqui um teste que passa a libera, e a ligacao e refeita logo depois e de novo no fim
+            refaz = any(n in (6, 1) for n in recentes.values())
+            presas = {x["indexerId"] for x in c.arr("prowlarr", "/indexerstatus")} & set(recentes) if recentes else set()
+            recentes = {i: n - 1 for i, n in recentes.items() if n > 1}
+            for x in [x for x in c.arr("prowlarr", "/indexer") if x["id"] in presas] if presas else []:
+                try:
+                    c.arr("prowlarr", "/indexer/test", "POST", x); refaz = True
+                except c.Falha:
+                    pass                                     # o site pode estar mesmo fora do ar
+            if refaz:
+                c.arr("prowlarr", "/command", "POST", {"name": "ApplicationIndexerSync", "forceSync": True})
+        except (c.Falha, KeyError, TypeError, ValueError, AttributeError, OSError):
+            pass                                             # o Prowlarr ainda esta ligando
+        time.sleep(5 * RITMO)
+
+
 def vigia(nome, olha):
     falhas = 0
     while True:
@@ -432,5 +468,6 @@ if __name__ == "__main__":
     for nome, olha in (("downloads", olha_downloads), ("legendas", olha_legendas), ("maquina", olha_maquina), ("versao", olha_novidades),
                        ("radarr", lambda: olha_parados("radarr")), ("sonarr", lambda: olha_parados("sonarr"))):
         threading.Thread(target=vigia, args=(nome, olha), daemon=True).start()
+    threading.Thread(target=cuida_das_fontes, daemon=True).start()
     ThreadingHTTPServer.daemon_threads = True
     ThreadingHTTPServer((os.environ.get("DS_ESCUTA", "0.0.0.0"), PORTA), Inicio).serve_forever()

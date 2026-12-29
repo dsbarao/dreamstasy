@@ -1,7 +1,8 @@
 {
   "projeto": "https://github.com/dsbarao/dreamstasy",
-  "versao": "0.7",
+  "versao": "0.8",
   "novidades": [
+    "FlareSolverr já instalado e ligado: fontes protegidas pelo Cloudflare funcionam sem ajuste nenhum",
     "Legendas conferidas com o som: a fora de tempo é corrigida, a de outra versão do filme é trocada",
     "Opcional: uma IA no seu servidor traduz quando não há legenda brasileira, ou escreve ouvindo o vídeo",
     "Vídeos grandes que já trazem a legenda brasileira começam mais rápido"

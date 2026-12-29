@@ -27,6 +27,7 @@ class Mundo:
     def __init__(s, config, cheio=True):
         s.config, s.pedidos, s.ordens, s.ini, s.fontes, s.fora = config, [], [], time.time(), 2, set()
         s.baz = {"general": {"enabled_providers": ["subvault"]}, "opensubtitlescom": {"username": "", "password": ""}}; s.site = "Good"
+        s.prowlarr = {"tag": [], "indexerProxy": [], "indexer": [{"id": 1, "tags": []}, {"id": 2, "tags": [7]}], "indexerstatus": [], "command": []}
         s.nova = {"projeto": "", "versao": "99.0", "novidades": ["Um exemplo de novidade", "Outro exemplo"]}
         s.fila = {"radarr": [
             parado("D1", "Untitled.Blender.Movie.2021.1080p", PELO_ID, movieId=1, movie=FILMES[0]),
@@ -78,6 +79,18 @@ class Mundo:
             if rota == "/api/series": return 200, {"data": [{"sonarrSeriesId": 9, "title": "Pioneer One", "episodeFileCount": 6}]}
             return 200, {"/api/movies/wanted": {"data": s.filmes}, "/api/episodes/wanted": {"data": s.episodios}, "/api/system/settings": s.baz}[rota]
         r = rota[len("/api/v3/"):]
+        if nome == "prowlarr":
+            onde, _, resto = r.partition("/"); l = s.prowlarr[onde]
+            if resto == "schema": return 200, [{"implementation": "FlareSolverr", "fields": [{"name": "host"}, {"name": "requestTimeout"}], "tags": []}]
+            if resto == "test":
+                if onde == "indexer": s.prowlarr["indexerstatus"] = [x for x in s.prowlarr["indexerstatus"] if x["indexerId"] != corpo["id"]]
+                return 200, {}
+            if resto == "bulk":
+                for x in l:
+                    if x["id"] in corpo["ids"]: x["tags"] = x["tags"] + corpo["tags"]
+                return 202, l
+            if metodo == "POST": l.append(corpo | {"id": len(l) + 1}); return 201, l[-1]
+            return 200, l
         if r == "queue": return 200, {"records": s.fila[nome]}
         if r == "movie": return 200, FILMES
         if r == "rootfolder": return 200, [{"path": "/dados/biblioteca/filmes", "freeSpace": 812e9}]
@@ -106,7 +119,7 @@ class Mundo:
                     cod, r = s.responde(h.nome, h.command, p.path, dict(urllib.parse.parse_qsl(p.query)), (urllib.parse.parse_qsl(b.decode(), True) if "urlencoded" in h.headers.get("Content-Type", "") else json.loads(b)) if b else None, h.headers)
                     b = b"" if r is None else json.dumps(r).encode()
                     h.send_response(cod); h.send_header("Content-Length", str(len(b))); h.end_headers(); h.wfile.write(b)
-                do_POST = do_PATCH = do_GET
+                do_POST = do_PATCH = do_PUT = do_GET
             x = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H); s.servidores.append(x)
             threading.Thread(target=x.serve_forever, kwargs={"poll_interval": .05}, daemon=True).start()
             if n == "seerr": env["DS_FONTE"] = f"http://127.0.0.1:{x.server_port}"

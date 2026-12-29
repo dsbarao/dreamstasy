@@ -349,6 +349,25 @@ def prowlarr_arr(nome):
          {"syncLevel": "fullSync"})
 
 
+FLARE = "FlareSolverr"
+
+
+def flare_cria():
+    """Devolve a etiqueta que faz uma fonte passar pelo FlareSolverr. Quem cria e a pagina inicial, que fica sempre ligada."""
+    quer = FLARE.lower()
+    e = next((t for t in arr("prowlarr", "/tag") if t["label"] == quer), None) or arr("prowlarr", "/tag", "POST", {"label": quer})
+    if not any(x["implementation"] == FLARE for x in arr("prowlarr", "/indexerProxy")):
+        liga("prowlarr", "/indexerProxy", FLARE, FLARE, {"host": "http://flaresolverr:8191/", "requestTimeout": 60}, {"tags": [e["id"]]})
+    return e["id"]
+
+
+def flare_prova():
+    x = next((x for x in arr("prowlarr", "/indexerProxy") if x["implementation"] == FLARE), None)
+    if not x:
+        raise Falha("o Prowlarr ainda não conhece o FlareSolverr")
+    arr("prowlarr", "/indexerProxy/test", "POST", x)
+
+
 def bazarr_idiomas():
     """Legenda brasileira e, junto, a inglesa. Escolhas feitas depois na tela do Bazarr sao respeitadas."""
     if baz("system/languages/profiles"):
@@ -496,6 +515,7 @@ def confere():
         etapa(f"Prowlarr fala com o {NOME[n]}", lambda: prowlarr_arr(n), 10)
         etapa(f"Bazarr fala com o {NOME[n]}", lambda: bazarr_arr(n), 10)
         etapa(f"Seerr fala com o {NOME[n]}", lambda: seerr_arr(n), 10)
+    etapa("Prowlarr usa o FlareSolverr", flare_prova, 30)
     if antes:
         etapa("Nada sumiu", lambda: nada_sumiu(json.loads(antes)), 20)
     print("Tudo ligado e testado.")
@@ -529,6 +549,7 @@ def main():
             etapa(f"{NOME[n]} avisa o Jellyfin", lambda: arr_jellyfin(n, token))
             etapa(f"Prowlarr fala com o {NOME[n]}", lambda: prowlarr_arr(n))
             etapa(f"Bazarr fala com o {NOME[n]}", lambda: bazarr_arr(n), 10)
+        etapa("Prowlarr usa o FlareSolverr", flare_prova, 30)
         etapa("Idiomas das legendas no Bazarr", bazarr_idiomas)
         etapa("Seerr vê as bibliotecas", seerr_bibliotecas)
         for n in PASTA:

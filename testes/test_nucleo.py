@@ -170,9 +170,9 @@ class Nucleo(unittest.TestCase):
                                "notification": [modelo("MediaBrowser", *host, "updateLibrary", "notify")]},
                    "confere": lambda v: v["apiKey"] in (k["qbittorrent"], CHAVE_JF)}
                for n, cat in (("radarr", "movieCategory"), ("sonarr", "tvCategory"))},
-            "prowlarr": {"tipo": "arr", "nome": "prowlarr", "itens": {"applications": []},
+            "prowlarr": {"tipo": "arr", "nome": "prowlarr", "itens": {"applications": [], "indexerProxy": [modelo("FlareSolverr", "host", "requestTimeout") | {"id": 1}]},   # quem cria e a pagina inicial
                          "modelos": {"applications": [modelo(n, "prowlarrUrl", "baseUrl", "apiKey") for n in ("Radarr", "Sonarr")]},
-                         "confere": lambda v: v["apiKey"] == k[v["baseUrl"][7:13]]},
+                         "confere": lambda v: "host" in v or v["apiKey"] == k[v["baseUrl"][7:13]]},
             "bazarr": {"tipo": "bazarr", "versao": "4.0", "perfis": [], "erros": 0},
             "seerr": {"tipo": "seerr", "pronto": False, "radarr": [], "sonarr": [], "libs": []},
             "qbittorrent": {"tipo": "qbit"}, "inicio": {"tipo": "inicio"}}
@@ -189,6 +189,9 @@ class Nucleo(unittest.TestCase):
         for x in getattr(self, "segredos", []): self.assertNotIn(x, r.stdout + r.stderr)
         self.assertNotIn("Traceback", r.stderr)
         return r
+
+    def test_flaresolverr_espera_mas_nao_finge(self):
+        self.m["prowlarr"]["itens"]["indexerProxy"].clear(); r = self.configura(); self.assertEqual(r.returncode, 1); self.assertIn("[falhou] Prowlarr usa o FlareSolverr", r.stdout)
 
     def configura(self, u=U, s=S): return self.roda("configura.py", f"{u}\n{s}\n")
 
