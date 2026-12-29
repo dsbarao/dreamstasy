@@ -277,12 +277,13 @@ if [ "$modo" = --copiar ]; then
   [ -f "$casa/instalado" ] || para "instale primeiro."
   [ -z "$jeito" ] || [ -d "$jeito" ] || para "a pasta $jeito não existe."
   [ "$(livre_gb)" -gt "$(config_gb)" ] || para "falta espaço no disco para a cópia."
-  echo "Guardando uma cópia. Os programas param por alguns segundos."
+  echo "Guardando uma cópia. Os programas param por cerca de um minuto."
   nucleo conta > "$casa/contagem.novo" 2>/dev/null || para "um programa não está respondendo. Tente de novo daqui a pouco."
   mv "$casa/contagem.novo" "$casa/contagem"
   sem_interrupcao; desliga; guarda copia
   liga_tudo || para "a cópia foi guardada, mas os programas não ligaram. Detalhes em $casa/ultimo-erro.log"
   desligado=""; trap - EXIT
+  prova >/dev/null || para "a cópia foi guardada em $copia, mas um programa não voltou. Confira na página inicial."
   if [ -n "$jeito" ]; then
     install -m 600 ${SUDO_USER:+-o "$SUDO_USER"} "$copia" "$jeito/" 2>/dev/null || install -m 600 "$copia" "$jeito/" || para "a cópia está em $copia, mas não coube em $jeito."
     copia=$jeito/$(basename "$copia")
