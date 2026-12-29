@@ -48,7 +48,7 @@ class Barreira(unittest.TestCase):
         self.assertEqual(self.roda("mensagem", m).returncode, 1)
 
     def test_libera(self):
-        self.poe("porta 0.0.0.0 e 127.0.0.1, rede 10.0.0.0/8, versao 7.1.2.11103, sha256:" + "ab" * 32 + ", x@exemplo.invalid, ezecaela, /Users/AuthenticateByName, /Users/Password?x=1\n")
+        self.poe("porta 0.0.0.0 e 127.0.0.1, rede 10.0.0.0/8, versao 7.1.2.11103, sha256:" + "ab" * 32 + ", https://exemplo.invalid/resolve/" + "ab" * 20 + "/m.bin, x@exemplo.invalid, ezecaela, /Users/AuthenticateByName, /Users/Password?x=1\n")
         r = self.roda("preparado"); self.assertEqual(r.returncode, 0, r.stdout)
 
     def test_historico(self):

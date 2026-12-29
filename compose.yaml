@@ -86,7 +86,48 @@ services:
     ports: ["0.0.0.0:7777:7777"]
     # so as chaves de que ela precisa, sem poder alterar; em config/inicio ela guarda o que a pessoa dispensou
     volumes: ["./nucleo:/nucleo:ro", "./pagina:/pagina:ro", "./config/radarr:/config/radarr:ro", "./config/sonarr:/config/sonarr:ro",
-              "./config/bazarr:/config/bazarr:ro", "./config/qbittorrent:/config/qbittorrent:ro", "./config/inicio:/config/inicio"]
+              "./config/bazarr:/config/bazarr:ro", "./config/qbittorrent:/config/qbittorrent:ro", "./config/inicio:/config/inicio",
+              "./config/legendas:/config/legendas:ro"]
+
+  # confere as legendas com o som; usa a mesma peca do Bazarr, que ja traz o que precisa
+  legendas:
+    <<: [*nucleo, *comum]
+    image: linuxserver/bazarr:v1.6.3-ls378@sha256:80949d78aac6b9b1fb7a242b480e74b0370a80be966fc14bdd2133ecd93098fa
+    entrypoint: [/lsiopy/bin/python3, /nucleo/legendas.py]
+    init: true
+    cpu_shares: 128
+    mem_limit: 1500m
+    tmpfs: [/tmp]
+    volumes: ["./nucleo:/nucleo:ro", "./config/bazarr:/config/bazarr:ro", "./config/inicio:/config/inicio:ro", "./config/legendas:/config/legendas",
+              "./trabalho:/trabalho", "${DS_DADOS}/biblioteca:/dados/biblioteca"]
+
+  # a IA so existe com --ia. Nenhuma das duas recebe chaves nem abre portas, e quem ouve nem rede tem
+  traduz:
+    <<: *comum
+    profiles: [ia]
+    image: ghcr.io/ggml-org/llama.cpp:server-v1.2.0@sha256:e3f7294ef852457f7eaebcd34bf021e26a5d3433d5f8f01183787debd3e109ca
+    user: "${DS_UID}:${DS_GID}"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    healthcheck: {disable: true}
+    cpu_shares: 64
+    entrypoint: [sh, -c, "until [ -f /ia/tradutor.gguf ]; do sleep 5; done; exec /app/llama-server -m /ia/tradutor.gguf --host 0.0.0.0 --port 8080 -c 4096 -np 1 --cache-ram 0 --ctx-checkpoints 0 --reasoning-budget 0 --sleep-idle-seconds 300 --no-webui"]
+    volumes: ["./trabalho/ia:/ia:ro"]
+
+  ouve:
+    <<: *comum
+    profiles: [ia]
+    # 1.9.6; o projeto dele nao da nome curto a cada versao
+    image: ghcr.io/ggml-org/whisper.cpp@sha256:4dfb768b5c2bbdffb327ef4cd9cb49e7e93e15762309c0fdc57c8bf387401deb
+    user: "${DS_UID}:${DS_GID}"
+    network_mode: none
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cpu_shares: 64
+    entrypoint: [bash, /ouvir.sh]
+    volumes: ["./nucleo/ouvir.sh:/ouvir.sh:ro", "./trabalho/ia:/trabalho/ia"]
 
   configura:
     <<: *nucleo

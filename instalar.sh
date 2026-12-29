@@ -7,6 +7,7 @@
 #   sudo bash /opt/dreamstasy/instalar.sh --atualizar  baixa a versão nova e troca; se algo falhar, volta sozinho à de antes
 #   sudo bash instalar.sh --copiar [pasta]      guarda logins e ajustes em um arquivo
 #   sudo bash instalar.sh --restaurar arquivo   volta a uma cópia, nesta máquina ou em outra
+#   sudo bash /opt/dreamstasy/instalar.sh --ia       liga a IA que traduz quando não há legenda brasileira; --sem-ia desliga
 #   sudo bash instalar.sh --conferir   só vê se a máquina serve
 #   sudo bash instalar.sh --remover    remove os programas; nunca apaga vídeos
 set -euo pipefail
@@ -19,7 +20,7 @@ jeito=${2:-}
 porta=7700
 para() { echo; echo "Parou: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || para "rode com sudo: sudo bash instalar.sh"
-case "$modo" in ""|--terminal|--entrada|--conferir|--senha|--atualizar|--copiar|--restaurar|--voltar|--remover) ;; *) para "opção desconhecida: $modo" ;; esac
+case "$modo" in ""|--terminal|--entrada|--conferir|--senha|--atualizar|--copiar|--restaurar|--voltar|--ia|--sem-ia|--remover) ;; *) para "opção desconhecida: $modo" ;; esac
 meu_ip() { ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p'; }
 
 pede_senha() {
@@ -143,12 +144,15 @@ if [ "$modo" != --conferir ]; then
 fi
 # ---- cópia, volta e prova ----
 copias=$casa/copias; marca=$casa/atualizando; desligado=""; copia=""
-dc() { docker compose --project-directory "$casa" --env-file "$casa/ajustes.env" -f "$casa/compose.yaml" "$@"; }
+com_ia() { [ ! -f "$casa/trabalho/ia/ligada" ] || echo --profile ia; }
+# shellcheck disable=SC2046
+dc() { docker compose --project-directory "$casa" --env-file "$casa/ajustes.env" -f "$casa/compose.yaml" $(com_ia) "$@"; }
 
 # se a vez anterior foi interrompida, o configurador dela pode continuar vivo e atrapalhar este
 tira_sobra() { docker ps -aq --filter label=com.docker.compose.project=dreamstasy --filter label=com.docker.compose.service=configura | xargs -r docker rm -f >/dev/null; }
 
 nucleo() { dc --progress quiet --profile configura run --rm -T --no-deps ${DS_TENTATIVAS:+-e DS_TENTATIVAS} configura python /nucleo/configura.py "$@"; }
+baixa_ia() { local n; for n in 1 2 3; do ! dc pull --quiet --policy missing traduz ouve 2>"$casa/ultimo-erro.log" || return 0; sleep 5; done; return 1; }
 livre_gb() { df -Pk "$casa" | awk 'NR==2 {print int($4/1048576)}'; }
 config_gb() { du -sk "$casa/config" | awk '{print int($1/1048576)+1}'; }
 
@@ -204,6 +208,28 @@ if [ -f "$marca" ]; then
 fi
 [ "$modo" != --voltar ] || exit 0
 
+if [ "$modo" = --ia ]; then
+  [ -f "$casa/instalado" ] || para "instale primeiro."
+  [ -d "$casa/trabalho/ia" ] || para "atualize primeiro: sudo bash $casa/instalar.sh --atualizar"
+  if [ "$(uname -m)" != x86_64 ] || ! grep -qw avx2 /proc/cpuinfo; then para "a IA precisa de um processador Intel ou AMD com AVX2 (de 2013 em diante, na maioria)."; fi
+  [ "$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)" -ge 7400 ] || para "a IA precisa de 8 GB de memória. O resto continua funcionando sem ela."
+  [ -f "$casa/trabalho/ia/tradutor.gguf" ] || [ "$(livre_gb)" -ge 12 ] || para "faltam 12 GB livres para a IA."
+  echo "Ligando a IA. Ela roda nesta máquina; nada do que você assiste sai daqui."
+  install -o dreamstasy -g dreamstasy -m 600 /dev/null "$casa/trabalho/ia/ligada"
+  if ! { baixa_ia && liga_tudo; }; then rm -f "$casa/trabalho/ia/ligada"; para "a IA não ligou. O resto continua como estava."; fi
+  echo "Pronto. Faltam baixar cerca de 6 GB; isso continua sozinho e aparece na página inicial."
+  echo "Sem placa de vídeo, um episódio leva de alguns minutos a uma hora, conforme o processador."
+  exit 0
+fi
+if [ "$modo" = --sem-ia ]; then
+  [ -f "$casa/trabalho/ia/ligada" ] || { echo "A IA já está desligada."; exit 0; }
+  dc rm -sf traduz ouve >/dev/null 2>&1 || para "a IA não desligou."
+  rm -f "$casa/trabalho/ia/ligada" "$casa"/trabalho/ia/{tradutor.gguf,ouvido.bin}{,.parte}; rm -rf "${casa:?}"/trabalho/ia/ouvir/*
+  sed -n 's/^ *image: *\(ghcr.io.*\)/\1/p' "$casa/compose.yaml" | sed 's/:[^@/]*@/@/' | xargs -r docker image rm >/dev/null 2>&1 || true
+  echo "IA desligada e apagada. As legendas que ela fez continuam."
+  exit 0
+fi
+
 if [ "$modo" = --senha ]; then
   if [ "$jeito" = --terminal ]; then [ -t 0 ] || para "abra em um terminal ou use --entrada."; pede_senha; else IFS= read -r senha || true; fi
   echo "1/2 Conferindo os programas"
@@ -222,6 +248,7 @@ if [ "$modo" = --remover ]; then
   # shellcheck disable=SC1091
   . "$casa/ajustes.env"
   dc --profile configura down --volumes --remove-orphans
+  rm -rf "${casa:?}/trabalho"
   r=""; [ ! -t 0 ] || read -rp "Apagar também os logins, os ajustes e as cópias deles? Digite apagar, ou Enter para guardar: " r
   if [ "$r" = apagar ]; then rm -rf "${casa:?}" "$registro"; userdel dreamstasy 2>/dev/null || true; fi
   echo "Removido. Seus vídeos continuam em $DS_DADOS."
@@ -282,7 +309,7 @@ poe_arquivos() {
   [ "$aqui" != "$casa" ] || return 0
   rm -rf "$casa/nucleo" "$casa/pagina"
   install -d "$casa/nucleo" "$casa/pagina"
-  install -m 644 "$aqui"/nucleo/*.py "$casa/nucleo/"
+  install -m 644 "$aqui"/nucleo/*.{py,sh,npz,txt} "$casa/nucleo/"
   install -m 644 "$aqui/pagina/pagina.py" "$aqui"/pagina/*.html "$aqui/pagina/novidades.json" "$casa/pagina/"
   install -m 644 "$aqui/compose.yaml" "$aqui/versao" "$casa/"
   install -m 755 "$aqui/instalar.sh" "$casa/"
@@ -290,7 +317,8 @@ poe_arquivos() {
 poe_config() {
   local p
   install -d -o dreamstasy -g dreamstasy -m 700 "$casa/config"
-  for p in jellyfin seerr radarr sonarr prowlarr bazarr qbittorrent inicio; do install -d -o dreamstasy -g dreamstasy -m 700 "$casa/config/$p"; done
+  for p in jellyfin seerr radarr sonarr prowlarr bazarr qbittorrent inicio legendas; do install -d -o dreamstasy -g dreamstasy -m 700 "$casa/config/$p"; done
+  for p in "" /som /ia /ia/ouvir; do install -d -o dreamstasy -g dreamstasy -m 700 "$casa/trabalho$p"; done # fora das cópias: dá para refazer
 }
 poe_pastas() { # pasta dos vídeos
   [ -d "$1" ] || install -d -o dreamstasy -g dreamstasy -m 2775 "$1"
@@ -301,7 +329,7 @@ poe_pastas() { # pasta dos vídeos
 baixa_de() { # compose.yaml de onde vêm as versões
   local n
   for n in 1 2 3; do
-    ! docker compose --project-directory "$casa" --env-file "$2" -f "$1" --profile configura pull --quiet --policy missing 2>"$casa/ultimo-erro.log" || { rm -f "$casa/ultimo-erro.log"; return 0; }
+    ! docker compose --project-directory "$casa" --env-file "$2" -f "$1" $(com_ia) --profile configura pull --quiet --policy missing 2>"$casa/ultimo-erro.log" || { rm -f "$casa/ultimo-erro.log"; return 0; }
     [ "$n" -lt 3 ] || para "o download não terminou. Nada foi alterado; rode de novo para continuar. Detalhes em $casa/ultimo-erro.log"
     sleep 5
   done

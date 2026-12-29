@@ -11,7 +11,7 @@ v=$(cat versao); onde=${DREAMSTASY_DESTINO:-$(sed -n 's/^ *"projeto": *"\([^"]*\
 [ -z "$(git status --porcelain)" ] || para "há mudanças que não foram salvas."
 [ "$(sed -n 's/^ *"versao": *"\([^"]*\)".*/\1/p' pagina/novidades.json)" = "$v" ] || para "o número em versao e em novidades.json está diferente."
 python3 ferramentas/barreira.py tudo
-pids=(); for t in nucleo inicio pagina barreira; do python3 -W ignore -m unittest "testes.test_$t" >/dev/null 2>&1 & pids+=($!); done
+pids=(); for t in nucleo inicio pagina barreira legendas; do python3 -W ignore -m unittest "testes.test_$t" >/dev/null 2>&1 & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || para "um teste falhou. Rode: python3 -m unittest discover -s testes"; done
 echo "Testes: tudo certo."
 if git rev-parse -q --verify "refs/tags/v$v" >/dev/null && [ "$(git rev-parse "v$v^{commit}")" != "$(git rev-parse HEAD)" ]; then para "a versão $v já foi marcada em outro ponto. Mude o número."; fi

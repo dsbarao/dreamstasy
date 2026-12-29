@@ -14,6 +14,7 @@ Um servidor de filmes e séries que se instala sozinho: você escolhe **um usuá
 | Radarr | organizar filmes |
 | Sonarr | organizar séries |
 | Bazarr | buscar legendas em português e inglês |
+| Ajudante de legendas | conferir cada legenda com o som, acertar o tempo e, se você quiser, traduzir com IA |
 | Prowlarr | procurar nas fontes que você adicionar |
 | qBittorrent | baixar |
 
@@ -38,6 +39,23 @@ Fica em `http://ENDERECO-DO-SERVIDOR:7777`, com o mesmo usuário e senha. Só en
 - **Downloads:** porcentagem, velocidade e tempo que falta.
 - **Legendas que faltam:** quantos episódios já têm, um botão para procurar na hora e outro para dispensar o que você não quer legendar.
 - **Programas:** avisa se algum parou.
+
+## Legendas
+
+Cada legenda brasileira que chega é comparada com o som do vídeo. Fora de tempo, é corrigida. De outra versão do filme, é devolvida e o Bazarr procura outra. As que você mesmo pôs podem ter o tempo corrigido, mas nunca são apagadas. A de antes fica guardada por 30 dias em `/opt/dreamstasy/config/legendas/guardadas`.
+
+### Quando não existe legenda brasileira (opcional)
+
+```bash
+sudo bash /opt/dreamstasy/instalar.sh --ia
+```
+
+Liga uma IA que traduz a legenda original ou, sem nenhuma, escreve ouvindo o vídeo. Ela roda **no seu servidor**; nada do que você assiste sai dele. A legenda aparece como "TRADUZIDA POR IA" e sai sozinha quando chega uma feita por gente.
+
+- Precisa de 8 GB de memória, 12 GB livres e um processador Intel ou AMD com AVX2. Baixa cerca de 6 GB.
+- Usa só o processador, por isso demora. Placa de vídeo ainda não é usada.
+- Erra mais do que uma pessoa, principalmente em gírias e nomes.
+- Para desligar e apagar a IA: o mesmo comando com `--sem-ia`.
 
 ## Trocar a senha
 
@@ -115,4 +133,4 @@ Achou um problema? [Abra um relato](https://github.com/dsbarao/dreamstasy/issues
 
 O Dreamstasy não é feito nem apoiado pelos criadores dos programas que ele instala; os nomes são deles.
 
-Criado por [dsbarao](https://github.com/dsbarao). Licença MIT. Os programas instalados têm as próprias licenças. Os projetos [jelly-stack](https://github.com/VitorMartinsAlves/jelly-stack) e [arrstack](https://github.com/LavX/arrstack) ajudaram na pesquisa.
+Criado por [dsbarao](https://github.com/dsbarao). Licença MIT. Os programas instalados têm as próprias licenças. A detecção de fala usa os pesos do [Silero VAD](https://github.com/snakers4/silero-vad) (MIT). A IA opcional baixa o [Gemma 4](https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf) (Apache 2.0) e o [Whisper](https://huggingface.co/ggerganov/whisper.cpp) (MIT). Os projetos [jelly-stack](https://github.com/VitorMartinsAlves/jelly-stack) e [arrstack](https://github.com/LavX/arrstack) ajudaram na pesquisa.

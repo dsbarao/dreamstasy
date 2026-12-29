@@ -16,6 +16,7 @@ olhando = threading.Event()
 estado = {"downloads": None, "legendas": None, "disco": None, "fontes": None, "programas": {}, "versao": None}
 NOVIDADES = os.path.join(os.path.dirname(PAGINA), "novidades.json")
 GUARDA = os.path.join(prepara.CONFIG, "inicio", "dispensados.json")
+TELA = os.path.join(prepara.CONFIG, "legendas", "tela.json")
 sessoes, erradas = {}, {}   # resumo do cookie -> ultimo uso; endereco -> (quantas, quando)
 ultimo_olhar = 0.0
 procurou = 0.0
@@ -60,13 +61,24 @@ def olha_parados(prog):
     return 15
 
 
+def ajudante():
+    """O que conta quem confere e traduz as legendas (legendas.py)."""
+    try:
+        with open(TELA, encoding="utf-8") as f:
+            return dict(json.load(f))
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
 def falta_legenda():
-    """Filmes e series sem legenda no idioma da pessoa. A inglesa e so reserva: sozinha, nao conta como falta."""
+    """Filmes e series sem legenda no idioma da pessoa. A inglesa e so reserva: sozinha, nao conta como falta. A feita pela IA conta como pronta."""
+    a = ajudante()
+    da_ia = {"radarrId": a.get("filmes") or [], "sonarrEpisodeId": a.get("episodios") or []}
     sem = lambda x: [str(l.get("name") or "") for l in x.get("missing_subtitles") or [] if l.get("code2") != "en"]
-    filmes = [x for x in c.baz("movies/wanted?length=500")["data"] if sem(x)]
+    filmes = [x for x in c.baz("movies/wanted?length=500")["data"] if sem(x) and x["radarrId"] not in da_ia["radarrId"]]
     series = {}
     for x in c.baz("episodes/wanted?length=500")["data"]:
-        if sem(x):
+        if sem(x) and x.get("sonarrEpisodeId") not in da_ia["sonarrEpisodeId"]:
             series.setdefault(x["sonarrSeriesId"], {"nome": x["seriesTitle"], "n": 0})["n"] += 1
     return filmes, series
 
@@ -356,7 +368,9 @@ class Inicio(BaseHTTPRequestHandler):
         ultimo_olhar = time.time()
         olhando.set()
         falta = max(0, int(procurou + REPETE - time.time()))
-        self.fala(200, dict(estado, parados=parados.resumo(), espera_procura=falta))
+        a = ajudante()
+        a = {k: a.get(k) for k in ("ia", "agora", "conferindo", "certas", "corrigidas")} | {"feitas": len(a.get("filmes") or []) + len(a.get("episodios") or [])} if a else None
+        self.fala(200, dict(estado, ajudante=a, parados=parados.resumo(), espera_procura=falta))
 
     do_HEAD = do_GET
 

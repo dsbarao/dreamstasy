@@ -1,11 +1,9 @@
 {
   "projeto": "https://github.com/dsbarao/dreamstasy",
-  "versao": "0.6",
+  "versao": "0.7",
   "novidades": [
-    "A página inicial avisa quando há versão nova",
-    "Conta do OpenSubtitles num quadro próprio, no alto da página inicial",
-    "Dispensar da lista os vídeos que você não quer legendar",
-    "Quantos episódios de cada série já têm legenda",
-    "Nomes de downloads fáceis de ler"
+    "Legendas conferidas com o som: a fora de tempo é corrigida, a de outra versão do filme é trocada",
+    "Opcional: uma IA no seu servidor traduz quando não há legenda brasileira, ou escreve ouvindo o vídeo",
+    "Vídeos grandes que já trazem a legenda brasileira começam mais rápido"
   ]
 }

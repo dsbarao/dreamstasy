@@ -15,6 +15,7 @@ Com o projeto em `~/ds` e estes arquivos na pasta pessoal da máquina de teste:
 | `sudo python3 novidade.py` | aviso de versão nova, download dela, pacote estragado recusado e legendas dispensadas (depois de `pedido.py`) |
 | `bash interrompe.sh` | Ctrl+C volta ao que era; fechar o terminal não atrapalha |
 | `sudo python3 legenda.py` | o Bazarr baixa legendas reais para filmes em domínio público (depois de `pedido.py`) |
+| `sudo python3 som.py PASSO` | legendas conferidas com voz de verdade, devolvidas, corrigidas e feitas pela IA; os passos estão no começo do arquivo (depois de `pedido.py`) |
 | `sudo python3 conta_legendas.py` | a conta opcional do OpenSubtitles é guardada, recusada quando errada e desligada, sem aparecer na tela nem nos registros (depois de `pedido.py`) |
 | `bash troca_senha.sh` | a senha nova vale nos 7 programas e a antiga em nenhum, mesmo com a página interrompida |
 | `bash troca_metade.sh` | uma troca morta pela metade se completa ao repetir |

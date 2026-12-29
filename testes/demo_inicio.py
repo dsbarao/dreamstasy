@@ -123,5 +123,7 @@ if __name__ == "__main__":
     porta = (sys.argv[1:] or ["7777"])[0]
     with tempfile.TemporaryDirectory() as t:
         env = Mundo(prepara_config(t), "--vazio" not in sys.argv).liga()
+        if tela := os.environ.get("DS_TELA"):   # o que legendas.py contaria
+            os.makedirs(t + "/config/legendas", exist_ok=True); open(t + "/config/legendas/tela.json", "w").write(tela)
         print(f"http://localhost:{porta}  usuário: pessoa  senha: demonstra123", flush=True)
         subprocess.run([sys.executable, "-B", RAIZ + "/nucleo/inicio.py"], env=os.environ | env | {"DS_PORTA_INICIO": porta})

@@ -118,6 +118,13 @@ class Inicio(unittest.TestCase):
         self.assertEqual(d("serie-9", False), 200); self.assertEqual((l()["total"], l()["dispensados"]), (4, []))
         self.m.fora.add("bazarr"); self.assertEqual(d("filme-5"), 200); self.m.fora.clear(); self.espera(lambda: l().get("dispensados"))
 
+    def test_ajudante_das_legendas(self):
+        self.entra(); self.espera(lambda: self.ve()["legendas"]["total"] == 4); self.assertIsNone(self.ve()["ajudante"])
+        d = self.m.config + "/legendas"; os.makedirs(d, exist_ok=True)
+        with open(d + "/tela.json", "w") as f: json.dump({"ia": {"fase": "ligada", "fila": 1}, "agora": None, "conferindo": None, "certas": 3, "corrigidas": 1, "filmes": [5], "episodios": [2]}, f)
+        self.assertEqual(self.ve()["ajudante"], {"ia": {"fase": "ligada", "fila": 1}, "agora": None, "conferindo": None, "certas": 3, "corrigidas": 1, "feitas": 2})
+        e = self.espera(lambda: (lambda l: l if l["total"] == 2 else None)(self.ve()["legendas"])); self.assertEqual(e["lista"], [{"id": "serie-9", "nome": "Pioneer One", "com": 4, "de": 6}])
+
     def test_avisa_versao_nova(self):
         self.entra(); v = self.espera(lambda: (lambda v: v if v and v["nova"] else None)(self.ve()["versao"]))
         n = json.load(open(RAIZ + "/pagina/novidades.json")); self.assertEqual(n["versao"], open(RAIZ + "/versao").read().strip())
