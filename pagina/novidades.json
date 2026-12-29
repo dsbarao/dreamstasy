@@ -3,6 +3,7 @@
   "versao": "0.6",
   "novidades": [
     "A página inicial avisa quando há versão nova",
+    "Conta do OpenSubtitles num quadro próprio, no alto da página inicial",
     "Dispensar da lista os vídeos que você não quer legendar",
     "Quantos episódios de cada série já têm legenda",
     "Nomes de downloads fáceis de ler"

@@ -83,10 +83,16 @@ summary{cursor:pointer;padding:10px 2px;color:var(--calmo);font-size:15px}
 #nova ul{list-style:disc;padding:12px 0 4px 22px}
 #nova p{margin:10px 0 0}
 code{display:block;font:15px/1.4 ui-monospace,Consolas,monospace;background:#14070c;border-radius:8px;padding:12px 14px;margin-top:8px;overflow-wrap:anywhere;user-select:all}
-#conta{margin-top:10px}
-#conta form{max-width:440px;padding:4px 2px 10px}
-#conta .erro{margin:12px 0 0}
-#conta form .erro{margin:0 0 16px}
+#conta{background:#35111c;border:1.5px solid var(--lampada);border-radius:10px;padding:18px 20px}
+#conta .topo{border-color:#7a4a3a}
+#conta h3{font-size:18px;margin:0 0 12px;color:#fff}
+#conta p{margin:12px 0 0}
+#conta .erro{margin:12px 0}
+#conta form>button:not(.leve){width:100%;font-size:18px;padding:15px 18px}
+#conta .leve{margin-top:10px}
+#acesso{display:grid;grid-template-columns:1fr 1fr;gap:24px 36px;margin-top:20px}
+#acesso[hidden]{display:none}
+#conta.pronta{background:none;border:0;padding:0}
 .programas{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:0 24px}
 .programas a{display:grid;grid-template-columns:14px 1fr;gap:12px;align-items:center;padding:11px 2px;border-bottom:1px solid #43202c;color:var(--texto);text-decoration:none}
 .programas a:hover b{text-decoration:underline;text-underline-offset:3px}
@@ -101,6 +107,7 @@ footer p{margin:0;padding:6px 0}
 @media (max-width:620px){
   header{gap:18px}.yume{width:58px}.nome{width:88px}
   .programas{grid-template-columns:1fr}
+  #acesso{grid-template-columns:1fr}
   .par{flex-wrap:wrap}.par b{flex:1 1 100%}
 }
 @media (max-width:400px){.atalhos{grid-template-columns:1fr}}
@@ -152,6 +159,31 @@ footer p{margin:0;padding:6px 0}
       <a class="ir segundo" data-porta="5055">Pedir<small>filmes e séries, na Seerr</small></a>
     </nav>
 
+    <section id="conta" hidden>
+      <div class="topo"><h2>Legendas em português</h2><button type="button" class="quieto" id="abre-conta" aria-controls="acesso"></button></div>
+      <p id="estado-conta" role="status"></p>
+      <p class="erro" id="recusada" role="alert" hidden></p>
+      <div id="acesso">
+        <form>
+          <h3>Já tenho conta</h3>
+          <p class="erro" role="alert" hidden></p>
+          <label for="site-usuario">Usuário do OpenSubtitles</label>
+          <input id="site-usuario" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" required>
+          <label for="site-senha">Senha do OpenSubtitles</label>
+          <input id="site-senha" type="password" autocomplete="off" maxlength="128" required>
+          <button>Entrar no OpenSubtitles</button>
+          <button type="button" class="leve" id="desligar" hidden>Desligar a conta</button>
+        </form>
+        <div id="criar">
+          <h3>Ainda não tenho</h3>
+          <a class="ir segundo" href="https://www.opensubtitles.com/" target="_blank" rel="noreferrer">Criar conta grátis<small>em opensubtitles.com</small></a>
+          <p>O cadastro fica no alto do site. Depois volte aqui e entre com a conta nova.</p>
+          <p class="calmo">Escolha uma senha só para este site: ela fica guardada neste servidor. Conta do site antigo, o .org, não serve.</p>
+          <p class="calmo">O site limita os downloads por dia. Dois servidores com a mesma conta dividem o limite.</p>
+        </div>
+      </div>
+    </section>
+
     <section id="parados" hidden>
       <div class="topo"><h2>Precisa de você</h2></div>
       <ul></ul>
@@ -182,24 +214,6 @@ footer p{margin:0;padding:6px 0}
       <p class="vazio"></p>
       <ul></ul>
       <details id="quietos" hidden><summary></summary><p class="calmo">Não contam como falta. Se a legenda aparecer, ela entra do mesmo jeito.</p><ul></ul></details>
-      <div id="conta" hidden>
-        <p class="erro" id="recusada" role="alert" hidden></p>
-        <details>
-          <summary></summary>
-          <form>
-            <p>Sem conta, filmes recebem quase só legendas em inglês. Com uma conta gratuita do OpenSubtitles, o Bazarr também busca em português.</p>
-            <p class="calmo"><a href="https://www.opensubtitles.com/" target="_blank" rel="noreferrer">Crie a conta em opensubtitles.com</a>. A do site antigo, terminado em .org, não serve.</p>
-            <p class="erro" role="alert" hidden></p>
-            <label for="site-usuario">Usuário do OpenSubtitles</label>
-            <input id="site-usuario" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" required>
-            <label for="site-senha">Senha do OpenSubtitles</label>
-            <input id="site-senha" type="password" autocomplete="off" maxlength="128" required>
-            <p class="calmo">Use uma senha só deste site. Ela fica guardada neste servidor, dentro do Bazarr.</p>
-            <p class="calmo">O site limita os downloads por dia. Se a mesma conta já serve outro servidor, os dois dividem o limite.</p>
-            <div class="opcoes"><button>Ligar</button><button type="button" class="leve" id="desligar" hidden>Desligar a conta</button></div>
-          </form>
-        </details>
-      </div>
     </section>
 
     <section>
@@ -220,7 +234,7 @@ const $ = s => document.querySelector(s);
 const PROGRAMAS = [["Jellyfin", 8096, "assistir"], ["Seerr", 5055, "pedir"], ["Radarr", 7878, "ajustes de filmes"], ["Sonarr", 8989, "ajustes de séries"],
   ["Bazarr", 6767, "legendas"], ["Prowlarr", 9696, "fontes de busca"], ["qBittorrent", 8080, "downloads"]];
 const PALAVRA = {movendo: "guardando", conferindo: "conferindo", preparando: "preparando", parado: "sem ninguém enviando", erro: "com erro", fila: "na fila", pausado: "pausado"};
-let dentro = false, falhas = 0, relogio = 0, procurei = 0, mandando = false;
+let dentro = false, falhas = 0, relogio = 0, procurei = 0, mandando = false, ultimas = null;
 
 function cria(tag, classe, texto, ...filhos) {
   const e = document.createElement(tag);
@@ -328,14 +342,21 @@ function pintaVersao(v) {
   if (n) { texto($("#nova h2"), `Versão ${n.versao} disponível`); troca($("#nova ul"), n.novidades.map(x => cria("li", "", x))); }
 }
 
-const CONTA = {conferindo: "Conferindo a conta do OpenSubtitles…", ligada: "OpenSubtitles ligado", limite: "OpenSubtitles: limite de hoje atingido, volta sozinho",
-  recusada: "Corrigir a conta do OpenSubtitles", fora: "OpenSubtitles sem resposta agora, volta sozinho"};
+const CONTA = {conferindo: "Entrando no OpenSubtitles…", ligada: "Conta do OpenSubtitles ligada.", limite: "Conta ligada. O limite de downloads de hoje acabou; volta sozinho.",
+  fora: "Conta guardada, mas o OpenSubtitles não responde agora. Volta sozinho."};
+let abri = null;  // o que a pessoa escolheu; sem escolha, fica aberto enquanto falta a conta
+const depois = v => { try { return v === undefined ? localStorage.getItem("sem-conta") : localStorage.setItem("sem-conta", v); } catch { return null; } };
 function pintaConta(l) {
   const c = $("#conta"); c.hidden = !l || !!l.erro; if (c.hidden) return;
-  texto(c.querySelector("summary"), CONTA[l.conta] || "Quer legendas em português para filmes?");
-  const r = $("#recusada"), t = l.conta === "recusada" ? "O OpenSubtitles recusou o usuário ou a senha." : ""; if (r.textContent !== t) avisa(r, t);
-  $("#desligar").hidden = !l.conta; for (const b of c.querySelectorAll("button")) b.disabled = l.conta === "conferindo" || mandando;
-  texto(c.querySelector("form button"), l.conta ? "Trocar a conta" : "Ligar");
+  const e = l.conta, falta = !e || e === "recusada", aberta = e !== "conferindo" && (abri ?? (e === "recusada" || !e && depois() !== "1"));
+  const perto = falta ? $("#parados") : $("#legendas"); if (c.nextElementSibling !== perto) perto.before(c);  // sem conta, no alto; com conta, junto das legendas
+  c.classList.toggle("pronta", !aberta && e !== "recusada"); $("#acesso").hidden = !aberta;
+  const s = $("#estado-conta"); s.hidden = e === "recusada";
+  texto(s, CONTA[e] || "Sem conta, os filmes recebem quase só legendas em inglês. Entre com uma conta grátis do OpenSubtitles para buscar também em português.");
+  const r = $("#recusada"), t = e === "recusada" ? "O OpenSubtitles recusou o usuário ou a senha. Confira e tente de novo." : ""; if (r.textContent !== t) avisa(r, t);
+  const b = $("#abre-conta"); b.hidden = e === "conferindo"; b.setAttribute("aria-expanded", aberta);
+  texto(b, aberta ? (e ? "Fechar" : "Agora não") : falta ? "Entrar ou criar conta" : "Trocar a conta");
+  $("#desligar").hidden = !e; for (const x of $("#acesso").querySelectorAll("button")) x.disabled = mandando;
 }
 
 const endereco = p => `http://${location.hostname}:${p}`;
@@ -346,7 +367,7 @@ $("#programas").append(...PROGRAMAS.map(([n, porta, para]) => {
 for (const a of document.querySelectorAll("[data-porta]")) { a.href = endereco(a.dataset.porta); a.target = "_blank"; a.rel = "noreferrer"; }
 
 function pinta(e) {
-  pintaParados(e.parados); pintaDownloads(e.downloads); pintaLegendas(e.legendas, e.espera_procura); pintaConta(e.legendas); pintaVersao(e.versao);
+  pintaParados(e.parados); pintaDownloads(e.downloads); pintaLegendas(e.legendas, e.espera_procura); pintaConta(ultimas = e.legendas); pintaVersao(e.versao);
   $("#fontes").hidden = e.fontes !== 0;
   const caidos = [];
   for (const a of $("#programas").children) {
@@ -402,17 +423,20 @@ $("#legendas").addEventListener("click", async ev => {
 });
 $("#procurar").addEventListener("click", () => { procurei = Date.now(); $("#procurar").disabled = true; faz("procurar", {agora: true}); });
 async function mandaConta(corpo) {
-  const onde = $("#conta form .erro"); avisa(onde); mandando = true; for (const b of $("#conta").querySelectorAll("button")) b.disabled = true;
+  const onde = $("#conta form .erro"); avisa(onde); mandando = true; for (const b of $("#acesso").querySelectorAll("button")) b.disabled = true;
   try {
     const [cod, r] = await chama("conta", corpo);
     if (cod === 401) mostra(false);
-    else if (cod === 200) { $("#site-usuario").value = $("#site-senha").value = ""; $("#conta details").open = false; $("#conta summary").focus(); }
+    else if (cod === 200) { $("#site-usuario").value = $("#site-senha").value = ""; abri = null; }
     else avisa(onde, r.erro);
   } catch { avisa(onde, "O servidor não está respondendo. Tente de novo."); }
   mandando = false; if (dentro) await acompanha();
 }
 $("#conta form").addEventListener("submit", ev => { ev.preventDefault(); mandaConta({usuario: $("#site-usuario").value.trim(), senha: $("#site-senha").value}); });
 $("#desligar").addEventListener("click", () => mandaConta({desligar: true}));
+$("#abre-conta").addEventListener("click", ev => {
+  abri = $("#acesso").hidden; depois(abri ? "0" : "1"); pintaConta(ultimas); if (abri) $("#site-usuario").focus(); else ev.target.focus();
+});
 $("#sair").addEventListener("click", async () => { try { await chama("sair", {agora: true}); } catch {} clearTimeout(relogio); mostra(false); });
 acompanha();
 </script>
