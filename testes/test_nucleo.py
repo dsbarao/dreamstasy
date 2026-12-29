@@ -198,7 +198,7 @@ class Nucleo(unittest.TestCase):
 
     def test_outra_senha_nao_troca_nada(self):
         self.configura(); r = self.configura(s="outra senha longa")
-        self.assertEqual(r.returncode, 1); self.assertIn("ja existe uma conta", r.stdout)
+        self.assertEqual(r.returncode, 1); self.assertIn("já existe uma conta", r.stdout)
         self.assertEqual(self.m["radarr"]["conta"], (U, S))
 
     def test_retoma_depois_de_falhar(self):

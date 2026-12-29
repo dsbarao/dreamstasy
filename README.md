@@ -2,7 +2,7 @@
 
 Um servidor de filmes e séries que se instala sozinho: você escolhe **um usuário e uma senha**, e os programas já ficam ligados um no outro.
 
-> **Em construção.** A instalação completa já foi provada em um Debian 13 limpo. A página de instalação ainda virá.
+> **Em construção.** A instalação pela página já foi provada em um Debian 13 limpo. Faltam trocar a senha pela página e testar em outros sistemas.
 
 | Programa | Para quê |
 |---|---|
@@ -22,6 +22,8 @@ Linux (Debian ou Ubuntu; nos outros, com o Docker já instalado), 4 GB de memór
 sudo bash instalar.sh
 ```
 
+Ele mostra um endereço. Abra no navegador, escolha usuário e senha e clique em **Instalar**. Prefere sem navegador? Use `sudo bash instalar.sh --terminal`.
+
 Se algo falhar, rode de novo com o mesmo usuário e senha: o que já deu certo é mantido.
 
 ## Remover
@@ -35,6 +37,7 @@ Os vídeos nunca são apagados.
 ## Bom saber
 
 - As chaves entre os programas são criadas na sua máquina e não aparecem na tela.
+- A página de instalação roda sem poder de administrador, só aceita quem tem o código do endereço e fecha sozinha no fim. A senha passa pela sua rede sem criptografia, como no uso normal desses programas: instale em uma rede de confiança.
 - O instalador não abre portas no roteador e não envia dados sobre você.
 - Nenhuma fonte de busca vem pronta. Adicione só as que você tem direito de usar.
 - Ao baixar por torrent, você também envia o arquivo a outras pessoas e responde pelo que compartilha.
@@ -44,6 +47,8 @@ Os vídeos nunca são apagados.
 ```bash
 python3 -m unittest discover -s testes
 ```
+
+Para ver a página sem instalar nada: `python3 testes/demo_pagina.py`.
 
 Os testes com os programas reais estão em [testes/real](testes/real/LEIA-ME.md).
 

@@ -38,7 +38,7 @@ ABRE = urllib.request.build_opener(urllib.request.ProxyHandler({}), SemRedirecio
 
 
 def pede(url, metodo="GET", corpo=None, cab=None, forma=False, tempo=60):
-    """Devolve (codigo, cabecalhos, dados). Nao levanta erro por codigo HTTP."""
+    """Devolve (código, cabecalhos, dados). Nao levanta erro por código HTTP."""
     cab = dict(cab or {})
     if corpo is not None:
         corpo = (urllib.parse.urlencode(corpo) if forma else json.dumps(corpo)).encode()
@@ -67,8 +67,8 @@ def motivo(cod, d):
         t = "; ".join(str(x.get("errorMessage", "")) for x in d if isinstance(x, dict))
         t = re.sub(r"[A-Za-z0-9_+/=-]{20,}", "***", t)
         if t.strip("; "):
-            return f"{t[:200]} (codigo {cod})"
-    return f"codigo {cod}"
+            return f"{t[:200]} (código {cod})"
+    return f"código {cod}"
 
 
 def certo(r):
@@ -101,7 +101,7 @@ def espera_todos():
         if not falta:
             return
         time.sleep(ESPERA)
-    raise Falha("nao ligou: " + ", ".join(NOME[n] for n in falta))
+    raise Falha("não ligou: " + ", ".join(NOME[n] for n in falta))
 
 
 # ---- logins ----
@@ -113,7 +113,7 @@ def entra_jellyfin(u, s, aparelho="instalador"):
         return d
     if cod == 401:
         return None
-    raise Falha(f"resposta inesperada ao entrar (codigo {cod})")
+    raise Falha(f"resposta inesperada ao entrar (código {cod})")
 
 
 def prova_jellyfin(u, s):
@@ -132,23 +132,23 @@ def login_jellyfin(u, s):
         if cod != 403 and not 200 <= cod < 300:
             raise Falha(motivo(cod, d))
         if entra_jellyfin(u, s) is None:
-            raise Falha("ja existe uma conta com outro usuario ou senha")
+            raise Falha("já existe uma conta com outro usuário ou senha")
         certo(jelly("/Startup/Configuration", "POST", {"ServerName": "Dreamstasy", "UICulture": "pt-BR",
                                                        "MetadataCountryCode": "BR", "PreferredMetadataLanguage": "pt-BR"}))
         certo(jelly("/Startup/RemoteAccess", "POST", {"EnableRemoteAccess": True}))
         certo(jelly("/Startup/Complete", "POST", {}))
     d = entra_jellyfin(u, s)
     if d is None:
-        raise Falha("ja existe uma conta com outro usuario ou senha")
+        raise Falha("já existe uma conta com outro usuário ou senha")
     if not d["User"]["Policy"]["IsAdministrator"]:
-        raise Falha("a conta existe, mas nao e administradora")
+        raise Falha("a conta existe, mas não e administradora")
     return d["AccessToken"]
 
 
 def entra_arr(nome, u, s):
     cod, cab, _ = pede(BASES[nome] + "/login", "POST", {"username": u, "password": s}, forma=True)
     if cod != 302:
-        raise Falha(f"resposta inesperada ao entrar (codigo {cod})")
+        raise Falha(f"resposta inesperada ao entrar (código {cod})")
     return "loginFailed" not in (cab.get("Location") or "") and bool(cab.get("Set-Cookie"))
 
 
@@ -184,7 +184,7 @@ def entra_bazarr(u, s):
     if cod == 429:
         raise Travado("muitas senhas erradas seguidas; espere um minuto e rode de novo")
     if cod not in (204, 403):
-        raise Falha(f"resposta inesperada ao entrar (codigo {cod})")
+        raise Falha(f"resposta inesperada ao entrar (código {cod})")
     return cod == 204
 
 
@@ -200,7 +200,7 @@ def seerr(caminho, metodo="GET", corpo=None):
 def entra_seerr(u, s):
     cod = pede(BASES["seerr"] + "/api/v1/auth/jellyfin", "POST", {"username": u, "password": s})[0]
     if cod not in (200, 401, 403):
-        raise Falha(f"resposta inesperada ao entrar (codigo {cod})")
+        raise Falha(f"resposta inesperada ao entrar (código {cod})")
     return cod == 200
 
 
@@ -211,7 +211,7 @@ def login_seerr(u, s):
                    {"username": u, "password": s, "email": u, "hostname": "jellyfin", "port": PORTA["jellyfin"],
                     "useSsl": False, "urlBase": "", "serverType": JELLYFIN}))
     elif not entra_seerr(u, s):
-        raise Falha("ja existe uma conta com outro usuario ou senha")
+        raise Falha("já existe uma conta com outro usuário ou senha")
 
 
 ENTRA = {"jellyfin": prova_jellyfin, "qbittorrent": entra_qbit,
@@ -221,7 +221,7 @@ ENTRA = {"jellyfin": prova_jellyfin, "qbittorrent": entra_qbit,
 
 def prova_login(nome, u, s):
     if not ENTRA[nome](u, s):
-        raise Falha("a senha certa nao entrou")
+        raise Falha("a senha certa não entrou")
     try:
         entrou = ENTRA[nome](u, secrets.token_urlsafe(16))
     except Travado:  # nem avaliou a senha errada: tambem nao entrou
@@ -242,7 +242,7 @@ def liga(dono, onde, tipo, nome, valores, extra=None):
     ja = next((x for x in atuais if x["name"] == nome and x["implementation"] == tipo), None)
     item = ja or next((x for x in arr(dono, onde + "/schema") if x["implementation"] == tipo), None)
     if not item:
-        raise Falha(f"o {NOME[dono]} nao conhece {tipo}")
+        raise Falha(f"o {NOME[dono]} não conhece {tipo}")
     conhecidos = {c["name"] for c in item["fields"]}
     if set(valores) - conhecidos:
         raise Falha(f"o {NOME[dono]} mudou os campos de {tipo}")
@@ -262,7 +262,7 @@ def biblioteca(token):
             certo(jelly("/Library/VirtualFolders?" + q, "POST", {"LibraryOptions": {
                 "PreferredMetadataLanguage": "pt-BR", "MetadataCountryCode": "BR", "PathInfos": [{"Path": caminho}]}}, token))
             if not tem(caminho):
-                raise Falha(f"a biblioteca {nome} nao foi criada")
+                raise Falha(f"a biblioteca {nome} não foi criada")
     certo(jelly("/Library/Refresh", "POST", token=token))
 
 
@@ -272,7 +272,7 @@ def chave_jellyfin(token):
         certo(jelly("/Auth/Keys?app=Dreamstasy", "POST", token=token))
     chave = busca()
     if not chave:
-        raise Falha("a chave nao foi criada")
+        raise Falha("a chave não foi criada")
     return chave
 
 
@@ -315,19 +315,19 @@ def bazarr_idiomas():
     g += [("settings-general-enabled_providers", p) for p in ("subvault", "tvsubtitles")]
     baz("system/settings", g)
     if not baz("system/languages/profiles"):
-        raise Falha("os idiomas nao foram guardados")
+        raise Falha("os idiomas não foram guardados")
 
 
 def bazarr_arr(nome):
     # sem ligacao, ele mostra a versao "unknown" e parece estar tudo bem
     if (baz("system/status")["data"].get(f"{nome}_version") or "unknown") == "unknown":
-        raise Falha(f"nao conseguiu falar com o {NOME[nome]}")
+        raise Falha(f"não conseguiu falar com o {NOME[nome]}")
 
 
 def seerr_bibliotecas():
     ids = {b["id"] for b in seerr("/settings/jellyfin/library/sync", "POST", {}) if b["type"] in ("movie", "show")}
     if len(ids) < len(BIBLIOTECAS):
-        raise Falha("a Seerr nao viu as bibliotecas do Jellyfin")
+        raise Falha("a Seerr não viu as bibliotecas do Jellyfin")
     for i in ids:
         seerr("/settings/jellyfin/library/" + urllib.parse.quote(i), "PUT", {"enabled": True})
 
@@ -336,7 +336,7 @@ def seerr_arr(nome):
     item = {"name": NOME[nome], "hostname": nome, "port": PORTA[nome], "apiKey": prepara.le_chave(nome), "useSsl": False, "baseUrl": ""}
     r = seerr(f"/settings/{nome}/test", "POST", item)
     if not any(p["path"].rstrip("/") == PASTA[nome] for p in r["rootFolders"]):
-        raise Falha(f"a pasta do {NOME[nome]} nao apareceu")
+        raise Falha(f"a pasta do {NOME[nome]} não apareceu")
     ja = next((x for x in seerr(f"/settings/{nome}") if x["hostname"] == nome), None)
     if ja:  # so a ligacao; perfil e outras escolhas da pessoa ficam
         seerr(f"/settings/{nome}/{ja['id']}", "PUT", {k: v for k, v in (ja | item).items() if k != "id"})  # ela recusa receber o proprio id
@@ -395,9 +395,9 @@ def etapa(texto, faz, vezes=3):
 
 def confere_entrada(u, s):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,31}", u):
-        return "Usuario: de 3 a 32 letras sem acento, numeros, ponto, traco ou sublinhado."
+        return "Usuário: de 3 a 32 letras sem acento, números, ponto, traço ou sublinhado."
     if not 10 <= len(s) <= 128 or s != s.strip() or not s.isprintable():
-        return "Senha: de 10 a 128 caracteres, sem espaco no comeco ou no fim."
+        return "Senha: de 10 a 128 caracteres, sem espaço no começo ou no fim."
 
 
 def main():
@@ -415,8 +415,8 @@ def main():
         etapa("Conta do Bazarr", lambda: login_bazarr(u, s))
         etapa("Seerr usa a conta do Jellyfin", lambda: login_seerr(u, s))
         for n in NOME:
-            etapa(f"{NOME[n]}: senha certa entra, errada nao", lambda: prova_login(n, u, s), 1)
-        etapa("Bibliotecas Filmes e Series no Jellyfin", lambda: biblioteca(token))
+            etapa(f"{NOME[n]}: senha certa entra, errada não", lambda: prova_login(n, u, s), 1)
+        etapa("Bibliotecas Filmes e Séries no Jellyfin", lambda: biblioteca(token))
         for n in PASTA:
             etapa(f"Pasta do {NOME[n]}", lambda: arr_pasta(n))
             etapa(f"{NOME[n]} fala com o qBittorrent", lambda: arr_qbit(n))
@@ -424,11 +424,11 @@ def main():
             etapa(f"Prowlarr fala com o {NOME[n]}", lambda: prowlarr_arr(n))
             etapa(f"Bazarr fala com o {NOME[n]}", lambda: bazarr_arr(n), 10)
         etapa("Idiomas das legendas no Bazarr", bazarr_idiomas)
-        etapa("Seerr ve as bibliotecas", seerr_bibliotecas)
+        etapa("Seerr vê as bibliotecas", seerr_bibliotecas)
         for n in PASTA:
             etapa(f"Seerr fala com o {NOME[n]}", lambda: seerr_arr(n))
         etapa("Seerr pronta para pedidos", seerr_termina)
-        etapa("Video baixado nao ocupa espaco em dobro", mesma_copia, 1)
+        etapa("Vídeo baixado não ocupa espaço em dobro", mesma_copia, 1)
     finally:
         try:
             jelly("/Sessions/Logout", "POST", token=token)

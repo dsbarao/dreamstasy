@@ -7,9 +7,9 @@ DADOS = os.environ.get("DS_DADOS", "/dados")
 PORTAS = {"radarr": 7878, "sonarr": 8989, "prowlarr": 9696}
 PASTAS = ("downloads", "downloads/incompletos", "biblioteca", "biblioteca/filmes", "biblioteca/series")
 # O Jellyfin ignora uma biblioteca vazia e nao veria o primeiro filme: este arquivo evita isso.
-AVISOS = {"filmes": "Coloque aqui os seus filmes, cada um na propria pasta:\n\n    Nome do Filme (2010)/Nome do Filme (2010).mkv\n",
-          "series": "Coloque aqui as suas series, uma pasta para cada:\n\n    Nome da Serie/Season 01/Nome da Serie S01E01.mkv\n"}
-AVISO = "\nO que voce pede chega sozinho. Mantenha este arquivo aqui.\n"
+AVISOS = {"filmes": "Coloque aqui os seus filmes, cada um na própria pasta:\n\n    Nome do Filme (2010)/Nome do Filme (2010).mkv\n",
+          "series": "Coloque aqui as suas séries, uma pasta para cada:\n\n    Nome da Série/Season 01/Nome da Série S01E01.mkv\n"}
+AVISO = "\nO que você pede chega sozinho. Mantenha este arquivo aqui.\n"
 BAZARR = "bazarr/config/config.yaml"
 QBIT = "qbittorrent/qBittorrent/qBittorrent.conf"
 

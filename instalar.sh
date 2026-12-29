@@ -1,41 +1,84 @@
 #!/bin/bash
 # Dreamstasy: instala, repete ou remove.
-#   sudo bash instalar.sh             instala; pode rodar de novo com a mesma senha
-#   sudo bash instalar.sh --entrada   igual, lendo usuario e senha da entrada (duas linhas)
-#   sudo bash instalar.sh --remover   remove os programas; nunca apaga videos
+#   sudo bash instalar.sh              abre a página de instalação
+#   sudo bash instalar.sh --terminal   instala por aqui mesmo; pode rodar de novo com a mesma senha
+#   sudo bash instalar.sh --entrada    igual, lendo usuário e senha da entrada (duas linhas)
+#   sudo bash instalar.sh --conferir   só vê se a máquina serve
+#   sudo bash instalar.sh --remover    remove os programas; nunca apaga vídeos
 set -euo pipefail
 umask 022
 aqui=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 casa=/opt/dreamstasy
 dados=${DREAMSTASY_DADOS:-/srv/dreamstasy}
 modo=${1:-}
+porta=7700
 para() { echo; echo "Parou: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || para "rode com sudo: sudo bash instalar.sh"
-case "$modo" in ""|--entrada|--remover) ;; *) para "opcao desconhecida: $modo" ;; esac
-exec 9>/run/lock/dreamstasy.lock; flock -n 9 || para "outra instalacao esta em andamento."
+case "$modo" in ""|--terminal|--entrada|--conferir|--remover) ;; *) para "opção desconhecida: $modo" ;; esac
+meu_ip() { ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p'; }
+
+if [ -z "$modo" ]; then
+  # A página roda sem poder de administrador. Ela só entrega usuário e senha; quem instala é este arquivo.
+  bash "$aqui/instalar.sh" --conferir
+  [ -z "$(ss -Hltn "sport = :$porta")" ] || para "a porta $porta já está em uso. Feche a outra página ou use --terminal."
+  if ! command -v python3 >/dev/null; then
+    { apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y python3; } >/dev/null 2>&1 || para "falta o Python 3. Use --terminal."
+  fi
+  tmp=$(mktemp -d); pid=""
+  trap 'rm -rf "$tmp"; [ -z "$pid" ] || kill "$pid" 2>/dev/null || true' EXIT
+  trap 'exit 1' HUP INT TERM
+  chmod 755 "$tmp"; install -d "$tmp/pagina" "$tmp/nucleo"
+  install -m 644 "$aqui"/pagina/pagina.py "$aqui"/pagina/index.html "$tmp/pagina/"
+  install -m 644 "$aqui"/nucleo/*.py "$tmp/nucleo/"
+  codigo=$(head -c 600 /dev/urandom | LC_ALL=C tr -dc 'A-HJ-NP-Z2-9' | cut -c1-8)
+  coproc PAGINA { exec setpriv --reuid=65534 --regid=65534 --clear-groups --no-new-privs --inh-caps=-all --bounding-set=-all python3 -B "$tmp/pagina/pagina.py" "$porta"; }
+  pid=$PAGINA_PID
+  exec 8>&"${PAGINA[1]}" 7<&"${PAGINA[0]}"; eval "exec ${PAGINA[1]}>&- ${PAGINA[0]}<&-"
+  echo "$codigo" >&8; r=""; read -r r <&7 || true
+  rm -rf "$tmp" # ela já leu tudo
+  [ "$r" = pronta ] || para "a página não abriu. Use --terminal."
+  eu=$(meu_ip)
+  echo; echo "Abra no navegador, neste computador ou em outro da casa:"; echo
+  echo "   http://${eu:-localhost}:$porta/#$codigo"; echo
+  echo "Deixe este terminal aberto até terminar."
+  ! ufw status 2>/dev/null | grep -q "Status: active" || echo "Se não abrir em outro aparelho, o firewall está barrando: use neste computador, ou --terminal."
+  if [ -n "${SUDO_USER:-}" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open >/dev/null; then
+    d=/run/user/$(id -u "$SUDO_USER")
+    runuser -u "$SUDO_USER" -- env XDG_RUNTIME_DIR="$d" DBUS_SESSION_BUS_ADDRESS="unix:path=$d/bus" xdg-open "http://localhost:$porta/#$codigo" >/dev/null 2>&1 7<&- 8>&- &
+  fi
+  while IFS= read -r usuario <&7 && IFS= read -r senha <&7; do
+    c=0; printf '%s\n%s\n' "$usuario" "$senha" | bash "$aqui/instalar.sh" --entrada 2>&1 7<&- 8>&- | tee -p /dev/stderr 2>&8 || c=1 # a página recebe pelo 2: o bash fecha o 8 ao abrir outro programa
+    unset senha; echo "fim $c" >&8
+    [ "$c" = 1 ] || { exec 8>&-; echo; echo "A página fecha sozinha em instantes."; wait "$pid" || true; pid=""; exit 0; }
+    echo "Tente de novo pela página."
+  done
+  para "a página fechou antes de terminar. Rode de novo."
+fi
+
+exec 9>/run/lock/dreamstasy.lock; flock -n 9 || para "outra instalação está em andamento."
 dc() { docker compose --project-directory "$casa" --env-file "$casa/ajustes.env" -f "$casa/compose.yaml" "$@"; }
 
 if [ "$modo" = --remover ]; then
-  [ -f "$casa/compose.yaml" ] || para "nao ha instalacao em $casa."
+  [ -f "$casa/compose.yaml" ] || para "não ha instalação em $casa."
   # shellcheck disable=SC1091
   . "$casa/ajustes.env"
   dc --profile configura down --volumes --remove-orphans
-  r=""; [ ! -t 0 ] || read -rp "Apagar tambem os logins e ajustes? Digite apagar, ou Enter para guardar: " r
+  r=""; [ ! -t 0 ] || read -rp "Apagar também os logins e ajustes? Digite apagar, ou Enter para guardar: " r
   if [ "$r" = apagar ]; then rm -rf "${casa:?}"; userdel dreamstasy 2>/dev/null || true; fi
-  echo "Removido. Seus videos continuam em $DS_DADOS."
+  echo "Removido. Seus vídeos continuam em $DS_DADOS."
   exit 0
 fi
 
 echo "Dreamstasy"; echo
-echo "1/5 Conferindo a maquina"
-case "$(uname -m)" in x86_64|aarch64) ;; *) para "este processador nao serve." ;; esac
-[ "$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)" -ge 3500 ] || para "faltam 4 GB de memoria."
-case "$dados" in /*[!/]) ;; *) para "escolha uma pasta completa para os videos." ;; esac
-case "$dados" in *[!A-Za-z0-9._/-]*) para "a pasta dos videos nao pode ter espaco nem acento." ;; esac
+echo "1/5 Conferindo a máquina"
+case "$(uname -m)" in x86_64|aarch64) ;; *) para "este processador não serve." ;; esac
+[ "$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)" -ge 3500 ] || para "faltam 4 GB de memória."
+case "$dados" in /*[!/]) ;; *) para "escolha uma pasta completa para os vídeos." ;; esac
+case "$dados" in *[!A-Za-z0-9._/-]*) para "a pasta dos vídeos não pode ter espaço nem acento." ;; esac
 antes=""
 if [ -f "$casa/ajustes.env" ]; then
   antes=$(sed -n 's/^DS_DADOS=//p' "$casa/ajustes.env")
-  [ -z "${DREAMSTASY_DADOS:-}" ] || [ "$dados" = "$antes" ] || para "os videos ja estao em $antes."
+  [ -z "${DREAMSTASY_DADOS:-}" ] || [ "$dados" = "$antes" ] || para "os vídeos já estao em $antes."
   dados=$antes
 fi
 mkdir -p "$casa"
@@ -44,14 +87,24 @@ while read -r ip; do
   case "$ip" in
     10.*|192.168.*|169.254.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) ;;
     100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*) ;;
-    *) para "esta maquina esta aberta direto na internet; use uma em rede de casa." ;;
+    *) para "esta máquina está aberta direto na internet; use uma em rede de casa." ;;
   esac
 done < <(ip -4 -o addr show scope global | awk '{split($4, a, "/"); print a[1]}')
+falta_docker=""
 if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
+  falta_docker=sim
   # shellcheck disable=SC1091
   . /etc/os-release
   case "$ID" in debian|ubuntu) ;; *) para "instale o Docker e o Docker Compose e rode de novo." ;; esac
-  echo "   Instalando o Docker pelo repositorio oficial"
+fi
+if [ ! -f "$casa/compose.yaml" ] || [ -z "$(dc ps -q 2>/dev/null)" ]; then
+  for p in 8096 5055 7878 8989 9696 6767 8080; do
+    [ -z "$(ss -Hltn "sport = :$p")" ] || para "a porta $p já está em uso por outro programa."
+  done
+fi
+[ "$modo" != --conferir ] || exit 0
+if [ -n "$falta_docker" ]; then
+  echo "   Instalando o Docker pelo repositório oficial"
   export DEBIAN_FRONTEND=noninteractive
   apt-get -qq update >/dev/null && apt-get -qq install -y ca-certificates curl >/dev/null
   install -d -m 755 /etc/apt/keyrings
@@ -61,30 +114,25 @@ if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; t
   apt-get -qq update >/dev/null
   apt-get -qq install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin >/dev/null
 fi
-docker info >/dev/null 2>&1 || systemctl start docker || para "o Docker nao ligou."
-if [ ! -f "$casa/compose.yaml" ] || [ -z "$(dc ps -q 2>/dev/null)" ]; then
-  for p in 8096 5055 7878 8989 9696 6767 8080; do
-    [ -z "$(ss -Hltn "sport = :$p")" ] || para "a porta $p ja esta em uso por outro programa."
-  done
-fi
+docker info >/dev/null 2>&1 || systemctl start docker || para "o Docker não ligou."
 
-echo "2/5 Seu usuario e sua senha"
-echo "   Aviso: ao baixar por torrent, voce tambem envia o arquivo a outras"
+echo "2/5 Seu usuário e sua senha"
+echo "   Aviso: ao baixar por torrent, você também envia o arquivo a outras"
 echo "   pessoas e responde pelo que compartilha."
 if [ "$modo" = --entrada ]; then
   IFS= read -r usuario || true; IFS= read -r senha || true
 else
   [ -t 0 ] || para "abra em um terminal ou use --entrada."
-  read -rp "   Usuario: " usuario
+  read -rp "   Usuário: " usuario
   while :; do
-    IFS= read -rsp "   Senha (10 ou mais caracteres; nao aparece): " senha; echo
+    IFS= read -rsp "   Senha (10 ou mais caracteres; não aparece): " senha; echo
     IFS= read -rsp "   Repita a senha: " outra; echo
     [ "$senha" != "$outra" ] || break
     echo "   Ficaram diferentes. De novo."
   done
   unset outra
 fi
-[[ "$usuario" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$ ]] || para "usuario: de 3 a 32 letras sem acento, numeros, ponto, traco ou sublinhado."
+[[ "$usuario" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$ ]] || para "usuário: de 3 a 32 letras sem acento, números, ponto, traço ou sublinhado."
 [ "${#senha}" -ge 10 ] || para "a senha precisa de 10 ou mais caracteres."
 
 echo "3/5 Preparando"
@@ -106,27 +154,34 @@ for p in downloads biblioteca biblioteca/filmes biblioteca/series; do
 done
 
 echo "4/5 Baixando e ligando os programas (cerca de 1,5 GB na primeira vez)"
-for n in 1 2 3; do
-  ! dc --profile configura pull --quiet 2>"$casa/ultimo-erro.log" || break
-  [ "$n" -lt 3 ] || para "o download nao terminou. Rode de novo para continuar. Detalhes em $casa/ultimo-erro.log"
-  sleep 5
-done
+baixa() { # programa, nome
+  for n in 1 2 3; do
+    ! dc --profile configura pull --quiet --policy missing "$1" 2>"$casa/ultimo-erro.log" || break
+    [ "$n" -lt 3 ] || para "o download não terminou. Rode de novo para continuar. Detalhes em $casa/ultimo-erro.log"
+    sleep 5
+  done
+  echo "  [ok] $2 baixado"
+}
+baixa configura Configurador; baixa radarr Radarr; baixa sonarr Sonarr; baixa prowlarr Prowlarr
+baixa qbittorrent qBittorrent; baixa seerr Seerr; baixa bazarr Bazarr; baixa jellyfin Jellyfin
 if ! dc up -d --quiet-pull 2>"$casa/ultimo-erro.log"; then
   dc down >/dev/null 2>&1 || true
-  para "os programas nao ligaram e foram desligados. Detalhes em $casa/ultimo-erro.log"
+  para "os programas não ligaram e foram desligados. Detalhes em $casa/ultimo-erro.log"
 fi
 rm -f "$casa/ultimo-erro.log"
 
+# se a vez anterior foi interrompida, o configurador dela pode continuar vivo e atrapalhar este
+docker ps -aq --filter label=com.docker.compose.project=dreamstasy --filter label=com.docker.compose.service=configura | xargs -r docker rm -f >/dev/null
 echo "5/5 Criando os logins e ligando um programa no outro"
 if ! printf '%s\n%s\n' "$usuario" "$senha" | dc --progress quiet --profile configura run --rm -T --no-deps configura; then
-  para "o que deu certo ficou guardado. Rode de novo com o mesmo usuario e senha."
+  para "o que deu certo ficou guardado. Rode de novo com o mesmo usuário e senha."
 fi
 unset senha
-eu=$(ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+eu=$(meu_ip)
 echo
-echo "Pronto! O mesmo usuario e senha valem em todos:"
+echo "Pronto! O mesmo usuário e senha valem em todos:"
 echo "   Assistir        http://${eu:-localhost}:8096"
 echo "   Pedir           http://${eu:-localhost}:5055"
-echo "   Fontes de busca http://${eu:-localhost}:9696   (vem vazio: adicione as que voce pode usar)"
+echo "   Fontes de busca http://${eu:-localhost}:9696   (vem vazio: adicione as que você pode usar)"
 echo "   Downloads       http://${eu:-localhost}:8080"
 echo "   Ajustes finos   Radarr :7878, Sonarr :8989, Bazarr (legendas) :6767"

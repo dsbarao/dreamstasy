@@ -9,4 +9,5 @@ Com o projeto em `~/ds` e estes arquivos na pasta pessoal da máquina de teste:
 | `bash roda.sh s1.txt` | instala do zero; a saída termina em `codigo=0` |
 | `sudo python3 sigilo.py` | nenhuma chave ou senha aparece em logs, saídas ou ajustes do Docker |
 | `sudo python3 pedido.py` | um filme e uma série pedidos na Seerr chegam ao Jellyfin sem ocupar o dobro (vídeos gerados na hora) |
+| `bash fecha_terminal.sh "5 8 12"` | terminal fechado no meio da instalação pela página: a próxima página completa |
 | `bash interrompe.sh "3 9 15 22" porta` | instalação morta no meio se completa depois; porta ocupada é avisada |
