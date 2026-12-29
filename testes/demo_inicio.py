@@ -26,6 +26,7 @@ class Mundo:
     """Radarr, Sonarr, Bazarr, qBittorrent e Jellyfin de mentira."""
     def __init__(s, config, cheio=True):
         s.config, s.pedidos, s.ordens, s.ini, s.fontes, s.fora = config, [], [], time.time(), 2, set()
+        s.baz = {"general": {"enabled_providers": ["subvault"]}, "opensubtitlescom": {"username": "", "password": ""}}; s.site = "Good"
         s.fila = {"radarr": [
             parado("D1", "Untitled.Blender.Movie.2021.1080p", PELO_ID, movieId=1, movie=FILMES[0]),
             parado("D2", "Big.Buck.Bunny.2008.1080p.WEB", "Movie title mismatch, automatic import is not possible. Manual Import required."),
@@ -62,7 +63,17 @@ class Mundo:
         if nome == "qbittorrent": return 200, s.torrents()
         if nome == "bazarr":
             if metodo == "PATCH": return 204, None
-            return 200, {"/api/movies/wanted": {"data": s.filmes}, "/api/episodes/wanted": {"data": s.episodios}, "/api/system/settings": {"general": {"enabled_providers": ["subvault"]}}}[rota]
+            if metodo == "POST":
+                f = lambda k: [v for n, v in corpo if n == "settings-" + k]
+                if f("general-enabled_providers"): s.baz["general"]["enabled_providers"] = [x for x in f("general-enabled_providers") if x]
+                u, p = (f("opensubtitlescom-" + k)[0] for k in ("username", "password")); s.baz["opensubtitlescom"] = {"username": u, "password": int(p) if p.isdigit() else p}  # como o real, estraga senha so de numeros
+                s.site = "Good"; return 204, None
+            if rota.startswith("/api/providers/"):
+                time.sleep(float(os.environ.get("DS_LENTO", "3")))
+                if s.baz["opensubtitlescom"]["password"] == "errada": s.site = "AuthenticationError"
+                return 200, {"data": []}
+            if rota == "/api/providers": return 200, {"data": [{"name": n, "status": s.site if n == "opensubtitlescom" else "Good", "retry": "-"} for n in s.baz["general"]["enabled_providers"]]}
+            return 200, {"/api/movies/wanted": {"data": s.filmes}, "/api/episodes/wanted": {"data": s.episodios}, "/api/system/settings": s.baz}[rota]
         r = rota[len("/api/v3/"):]
         if r == "queue": return 200, {"records": s.fila[nome]}
         if r == "movie": return 200, FILMES
@@ -89,7 +100,7 @@ class Mundo:
                 def log_message(h, *a): pass
                 def do_GET(h):
                     p = urllib.parse.urlsplit(h.path); t = int(h.headers.get("Content-Length") or 0); b = h.rfile.read(t)
-                    cod, r = s.responde(h.nome, h.command, p.path, dict(urllib.parse.parse_qsl(p.query)), json.loads(b) if b else None, h.headers)
+                    cod, r = s.responde(h.nome, h.command, p.path, dict(urllib.parse.parse_qsl(p.query)), (urllib.parse.parse_qsl(b.decode(), True) if "urlencoded" in h.headers.get("Content-Type", "") else json.loads(b)) if b else None, h.headers)
                     b = b"" if r is None else json.dumps(r).encode()
                     h.send_response(cod); h.send_header("Content-Length", str(len(b))); h.end_headers(); h.wfile.write(b)
                 do_POST = do_PATCH = do_GET

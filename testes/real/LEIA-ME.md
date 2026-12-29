@@ -14,6 +14,7 @@ Com o projeto em `~/ds` e estes arquivos na pasta pessoal da máquina de teste:
 | `bash atualiza.sh ruim`, depois `bom` | a atualização com falha volta sozinha; a boa funciona e mantém tudo |
 | `bash interrompe.sh` | Ctrl+C volta ao que era; fechar o terminal não atrapalha |
 | `sudo python3 legenda.py` | o Bazarr baixa legendas reais para filmes em domínio público (depois de `pedido.py`) |
+| `sudo python3 conta_legendas.py` | a conta opcional do OpenSubtitles é guardada, recusada quando errada e desligada, sem aparecer na tela nem nos registros (depois de `pedido.py`) |
 | `bash troca_senha.sh` | a senha nova vale nos 7 programas e a antiga em nenhum, mesmo com a página interrompida |
 | `bash troca_metade.sh` | uma troca morta pela metade se completa ao repetir |
 | `bash fecha_terminal.sh "5 8 12"` | terminal fechado no meio da instalação pela página: a próxima página completa |

@@ -17,6 +17,8 @@ estado = {"downloads": None, "legendas": None, "disco": None, "fontes": None, "p
 sessoes, erradas = {}, {}   # resumo do cookie -> ultimo uso; endereco -> (quantas, quando)
 ultimo_olhar = 0.0
 procurou = 0.0
+conferindo = False           # a conta de legendas esta sendo provada agora
+SITE = "opensubtitlescom"
 
 
 # ---- o que os programas contam ----
@@ -72,8 +74,8 @@ def olha_legendas():
     lista = [{"nome": x["title"], "detalhe": ""} for x in filmes]
     lista += [{"nome": s["nome"], "detalhe": f"{s['n']} episódio{'s' if s['n'] > 1 else ''}"} for s in series.values()]
     estado["legendas"] = {"total": len(filmes) + sum(s["n"] for s in series.values()), "lista": lista[:30],
-                          "sites": bool(c.baz("system/settings")["general"].get("enabled_providers"))}
-    return 10 if time.time() - procurou < 120 else 30
+                          "sites": bool(c.baz("system/settings")["general"].get("enabled_providers")), "conta": conta()}
+    return 2 if conferindo else 10 if time.time() - procurou < 120 else 30
 
 
 def olha_maquina():
@@ -108,6 +110,71 @@ def procura_legendas():
         procurou = antes
         raise c.Falha("o Bazarr não respondeu")
     return True
+
+
+# ---- conta opcional de um site de legendas: quem guarda e usa e o Bazarr ----
+
+def conta():
+    """None: sem conta. Senao, o que o Bazarr conta do site."""
+    if conferindo:
+        return "conferindo"
+    s = next((x["status"] for x in c.baz("providers")["data"] if x["name"] == SITE), None)
+    return s and {"Good": "ligada", "AuthenticationError": "recusada", "ConfigurationError": "recusada", "DownloadLimitExceeded": "limite"}.get(s, "fora")
+
+
+def muda_conta(u, s):
+    """Guarda a conta no Bazarr (vazia: esquece). As outras escolhas de sites ficam como estao."""
+    sites = [x for x in c.baz("system/settings")["general"].get("enabled_providers") or [] if x != SITE] + ([SITE] if u else [])
+    c.baz("system/settings", [("settings-general-enabled_providers", x) for x in sites or [""]] + [(f"settings-{SITE}-username", u), (f"settings-{SITE}-password", s)])
+    g = c.baz("system/settings")[SITE]
+    return (g.get("username") or "", g.get("password") or "") == (u, s)
+
+
+def confere_conta():
+    """O Bazarr so entra no site quando procura: pede a procura de um video, e depois a de tudo que falta."""
+    global conferindo, procurou
+    try:
+        for tipo, chave, campo in (("movies", "radarrid", "radarrId"), ("episodes", "episodeid", "sonarrEpisodeId")):
+            if videos := c.baz(f"{tipo}/wanted?length=1")["data"]:
+                c.baz(f"providers/{tipo}?{chave}={videos[0][campo]}")
+                break
+        conferindo = False
+        if videos and conta() == "ligada":
+            procurou = 0.0
+            procura_legendas()
+    except (c.Falha, KeyError, TypeError, IndexError):
+        pass  # a conta ja esta guardada; a tela mostra o que o Bazarr disser dela
+    finally:
+        conferindo = False
+        if isinstance(estado["legendas"], dict) and "conta" in estado["legendas"]:
+            try:
+                estado["legendas"] = dict(estado["legendas"], conta=conta())
+            except (c.Falha, KeyError, TypeError):
+                pass
+
+
+def pede_conta(u, s):
+    """Devolve (codigo, resposta)."""
+    global conferindo
+    with trava:
+        if conferindo:
+            return 409, {"erro": "Ainda estou conferindo a conta anterior. Espere um pouco."}
+        conferindo = True
+    segue = False
+    try:
+        if not muda_conta(u, s):
+            muda_conta("", "")
+            return 400, {"erro": "O Bazarr não consegue guardar esta senha. Troque-a no site por uma com letras e números."}
+        segue = bool(u)
+    except (c.Falha, KeyError, TypeError):
+        return 503, {"erro": "O Bazarr não respondeu. Tente de novo daqui a pouco."}
+    finally:
+        conferindo = segue
+        if isinstance(estado["legendas"], dict):
+            estado["legendas"] = dict(estado["legendas"], conta="conferindo" if segue else None)
+    if segue:
+        threading.Thread(target=confere_conta, daemon=True).start()
+    return 200, {}
 
 
 def vigia(nome, olha):
@@ -220,7 +287,7 @@ class Inicio(BaseHTTPRequestHandler):
 
     def do_POST(self):
         # outro site nao consegue mandar este cabecalho
-        if self.path not in ("/entrar", "/sair", "/importar", "/procurar") or self.headers.get("X-Dreamstasy") != "1":
+        if self.path not in ("/entrar", "/sair", "/importar", "/procurar", "/conta") or self.headers.get("X-Dreamstasy") != "1":
             return self.fala(404, {})
         try:
             n = int(self.headers.get("Content-Length", ""))
@@ -247,6 +314,15 @@ class Inicio(BaseHTTPRequestHandler):
         if self.path == "/importar":
             ok = parados.pede_importar(d.get("id"), d.get("opcao"), d.get("nome"))
             return self.fala(200 if ok else 409, {} if ok else {"erro": "Isto mudou. Veja a lista de novo."})
+        if self.path == "/conta":
+            u, s = d.get("usuario"), d.get("senha")
+            if d.get("desligar") is True:
+                return self.fala(*pede_conta("", ""))
+            if not isinstance(u, str) or not isinstance(s, str) or not 0 < len(u.strip()) <= 64 or not 0 < len(s) <= 128:
+                return self.fala(400, {"erro": "Digite o usuário e a senha do OpenSubtitles."})
+            if "@" in u:
+                return self.fala(400, {"erro": "Use o nome de usuário do OpenSubtitles, não o e-mail."})
+            return self.fala(*pede_conta(u.strip(), s))
         try:
             ok = procura_legendas()
         except c.Falha:

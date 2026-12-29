@@ -82,7 +82,7 @@ Os vídeos nunca são apagados.
 - A página de instalação roda sem poder de administrador, só aceita quem tem o código do endereço e fecha sozinha no fim. A senha passa pela sua rede sem criptografia, como no uso normal desses programas: instale em uma rede de confiança.
 - A página inicial lê as chaves de quatro programas na própria máquina e não as mostra. Ela não consegue alterar os arquivos deles.
 - O instalador não abre portas no roteador e não envia dados sobre você.
-- Legendas vêm de sites que não pedem conta. Para séries há português; para filmes, quase só inglês. Para ter mais, adicione no Bazarr um site com a sua conta.
+- Legendas vêm de sites que não pedem conta. Para séries há português; para filmes, quase só inglês. Para filmes em português, ligue na página inicial a sua conta gratuita do [OpenSubtitles](https://www.opensubtitles.com/). É opcional; a senha dela fica guardada no Bazarr, na sua máquina, e entra na cópia de segurança.
 - Nenhuma fonte de busca vem pronta. Adicione só as que você tem direito de usar.
 - Ao baixar por torrent, você também envia o arquivo a outras pessoas e responde pelo que compartilha.
 

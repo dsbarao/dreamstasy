@@ -50,7 +50,7 @@ class Inicio(unittest.TestCase):
     def test_sem_entrar_nada_aparece(self):
         for c in ("", "dreamstasy=", "dreamstasy=errado", 'a=";;b', "dreamstasy=" + "0" * 64):
             self.cookie = c; self.assertEqual(self.pede("/situacao")[0], 401, c)
-            for x in ("/importar", "/procurar", "/sair"): self.assertEqual(self.pede(x, {"a": 1})[0], 401)
+            for x in ("/importar", "/procurar", "/conta", "/sair"): self.assertEqual(self.pede(x, {"a": 1})[0], 401)
         self.assertEqual([p for p in self.m.pedidos if p[0] != "jellyfin"], [])
 
     def test_entrar_e_sair(self):
@@ -107,6 +107,23 @@ class Inicio(unittest.TestCase):
                          [("/api/movies", {"radarrid": "5", "action": "search-missing"}), ("/api/series", {"seriesid": "9", "action": "search-missing"})])
         self.assertGreater(self.ve()["espera_procura"], 590)
 
+    def test_conta_de_legendas(self):
+        self.entra(); conta = lambda: self.ve()["legendas"]["conta"]; b = self.m.baz; mil = "Do site 9"
+        self.espera(lambda: self.ve()["legendas"]); self.assertIsNone(conta())
+        for d in ({}, {"usuario": "a"}, {"usuario": " ", "senha": "x"}, {"usuario": "ana@site", "senha": "x"}, {"usuario": "a", "senha": 1}, {"desligar": 1}): self.assertEqual(self.pede("/conta", d)[0], 400, d)
+        self.assertEqual(self.pede("/conta", {"usuario": "ana", "senha": "0123"})[0], 400); self.assertEqual(b["opensubtitlescom"]["username"], "")
+        self.m.fora.add("bazarr"); self.assertEqual(self.pede("/conta", {"usuario": "ana", "senha": mil})[0], 503); self.m.fora.clear()
+        self.assertEqual([self.pede("/conta", {"usuario": "ana", "senha": "errada"})[0] for _ in range(2)], [200, 409])
+        self.espera(lambda: conta() == "recusada"); self.assertFalse([p for p in self.m.pedidos if p[1] == "PATCH"])
+        self.assertEqual(self.pede("/conta", {"usuario": " ana ", "senha": mil})[0], 200); self.espera(lambda: conta() == "ligada")
+        self.assertEqual((b["general"]["enabled_providers"], b["opensubtitlescom"]), (["subvault", "opensubtitlescom"], {"username": "ana", "password": mil}))
+        self.espera(lambda: [p for p in self.m.pedidos if p[1] == "PATCH"]); t = json.dumps(self.ve()); self.assertNotIn(mil, t); self.assertNotIn('"ana"', t)
+        for s, v in (("DownloadLimitExceeded", "limite"), ("Timeout", "fora")): self.m.site = s; self.espera(lambda: conta() == v)
+        self.assertEqual(self.pede("/conta", {"desligar": True})[0], 200); self.espera(lambda: conta() is None)
+        self.assertEqual((b["general"]["enabled_providers"], b["opensubtitlescom"]["password"]), (["subvault"], ""))
+        self.m.filmes, self.m.episodios = [], []  # sem nenhum video: guarda, e o site e conferido na primeira procura
+        self.assertEqual(self.pede("/conta", {"usuario": "ana", "senha": mil})[0], 200); self.espera(lambda: conta() == "ligada")
+
     def test_programa_que_cai_e_volta(self):
         self.entra(); self.espera(lambda: self.ve()["downloads"]["lista"]); self.m.fora.update(("qbittorrent", "bazarr", "sonarr"))
         self.espera(lambda: (lambda e: e["downloads"].get("erro") and e["legendas"].get("erro") and not e["programas"]["Sonarr"])(self.ve()))
@@ -118,6 +135,7 @@ class Inicio(unittest.TestCase):
     def test_pagina_fechada_para_fora(self):
         cod, html = self.pede("/"); regra = self.r.getheader("Content-Security-Policy")
         self.assertEqual(cod, 200); self.assertIn("default-src 'none'", regra); self.assertNotIn("unsafe", regra)
+        html = html.replace('href="https://www.opensubtitles.com/"', "", 1)  # unico endereco de fora, e so abre no clique
         for x in ("https://", "cdn", " style=", " onclick=", "innerHTML ="): self.assertNotIn(x, html)
         self.assertIsNone(re.search(r"http://(?!www\.w3\.org|\$\{)", html))
 
