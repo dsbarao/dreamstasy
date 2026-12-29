@@ -1,13 +1,16 @@
 # Dreamstasy
 
-Um servidor de filmes que se instala sozinho: você escolhe **um usuário e uma senha**, e os programas já ficam ligados um no outro.
+Um servidor de filmes e séries que se instala sozinho: você escolhe **um usuário e uma senha**, e os programas já ficam ligados um no outro.
 
-> **Em construção.** Esta é a primeira etapa, já provada em um Debian 13 limpo. Séries, pedidos, legendas e a página de instalação ainda virão.
+> **Em construção.** A instalação completa já foi provada em um Debian 13 limpo. A página de instalação ainda virá.
 
 | Programa | Para quê |
 |---|---|
 | Jellyfin | assistir |
-| Radarr | pedir e organizar filmes |
+| Seerr | pedir filmes e séries |
+| Radarr | organizar filmes |
+| Sonarr | organizar séries |
+| Bazarr | buscar legendas em português e inglês |
 | Prowlarr | procurar nas fontes que você adicionar |
 | qBittorrent | baixar |
 

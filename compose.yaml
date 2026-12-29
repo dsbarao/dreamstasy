@@ -46,6 +46,27 @@ services:
     # uma pasta so: assim o filme baixado entra na biblioteca sem ocupar espaco de novo
     volumes: ["./config/radarr:/config", "${DS_DADOS}:/dados"]
 
+  sonarr:
+    <<: *lsio
+    image: linuxserver/sonarr:4.0.20.3014-ls11@sha256:d6bac2bcea29983e4588289bfcea8264639a7f2fce5d2a71af2c4283c15e9293
+    ports: ["0.0.0.0:8989:8989"]
+    volumes: ["./config/sonarr:/config", "${DS_DADOS}:/dados"]
+
+  bazarr:
+    <<: *lsio
+    image: linuxserver/bazarr:v1.6.3-ls378@sha256:80949d78aac6b9b1fb7a242b480e74b0370a80be966fc14bdd2133ecd93098fa
+    ports: ["0.0.0.0:6767:6767"]
+    volumes: ["./config/bazarr:/config", "${DS_DADOS}/biblioteca:/dados/biblioteca"]
+
+  seerr:
+    <<: *comum
+    image: seerr/seerr:v3.5.2@sha256:aadee014b40e28cf9aa4928bc9d1183a6eb08f8c44d543cddc9efdcb16549be2
+    init: true
+    user: "${DS_UID}:${DS_GID}"
+    environment: {TZ: "${DS_TZ:-Etc/UTC}", HOME: /tmp}
+    ports: ["0.0.0.0:5055:5055"]
+    volumes: ["./config/seerr:/app/config"]
+
   prowlarr:
     <<: *lsio
     image: linuxserver/prowlarr:3.2.1.5871-ls174@sha256:e89b1e7cabe90c1764742170febaaf01bb8feb2e59c1bbcdb76a3db20fd33c3f

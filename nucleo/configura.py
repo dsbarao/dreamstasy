@@ -5,20 +5,28 @@ import json, os, re, secrets, sys, time, urllib.error, urllib.parse, urllib.requ
 import prepara
 
 BASES = {"jellyfin": "http://jellyfin:8096", "radarr": "http://radarr:7878",
-         "prowlarr": "http://prowlarr:9696", "qbittorrent": "http://qbittorrent:8080"}
+         "sonarr": "http://sonarr:8989", "prowlarr": "http://prowlarr:9696", "qbittorrent": "http://qbittorrent:8080",
+         "bazarr": "http://bazarr:6767", "seerr": "http://seerr:5055"}
 for _n in BASES:
     BASES[_n] = os.environ.get(f"DS_URL_{_n.upper()}", BASES[_n])
-INTERNO = {"jellyfin": ("jellyfin", 8096), "qbittorrent": ("qbittorrent", 8080),
-           "radarr": "http://radarr:7878", "prowlarr": "http://prowlarr:9696"}
-API = {"radarr": "/api/v3", "prowlarr": "/api/v1"}
-NOME = {"jellyfin": "Jellyfin", "radarr": "Radarr", "prowlarr": "Prowlarr", "qbittorrent": "qBittorrent"}
-FILMES = "/dados/biblioteca/filmes"
+PORTA = {"jellyfin": 8096, "radarr": 7878, "sonarr": 8989, "prowlarr": 9696, "qbittorrent": 8080}
+API = {"radarr": "/api/v3", "sonarr": "/api/v3", "prowlarr": "/api/v1"}
+NOME = {"jellyfin": "Jellyfin", "radarr": "Radarr", "sonarr": "Sonarr", "prowlarr": "Prowlarr",
+        "qbittorrent": "qBittorrent", "bazarr": "Bazarr", "seerr": "Seerr"}
+PASTA = {"radarr": "/dados/biblioteca/filmes", "sonarr": "/dados/biblioteca/series"}
+BIBLIOTECAS = (("Filmes", "movies", PASTA["radarr"]), ("S\u00e9ries", "tvshows", PASTA["sonarr"]))
+PERFIL = "HD - 720p/1080p"
+JELLYFIN, NAO_CONFIGURADO = 2, 4  # tipos de servidor na Seerr
 ESPERA = float(os.environ.get("DS_ESPERA", "3"))
 TENTATIVAS = int(os.environ.get("DS_TENTATIVAS", "100"))
 
 
 class Falha(Exception):
     pass
+
+
+class Travado(Falha):
+    """O programa parou de aceitar tentativas por um tempo."""
 
 
 class SemRedirecionar(urllib.request.HTTPRedirectHandler):
@@ -80,7 +88,8 @@ def jelly(caminho, metodo="GET", corpo=None, token="", aparelho="instalador"):
 
 
 def espera_todos():
-    saude = {"jellyfin": "/System/Info/Public", "radarr": "/ping", "prowlarr": "/ping", "qbittorrent": "/"}
+    saude = {"jellyfin": "/System/Info/Public", "radarr": "/ping", "sonarr": "/ping", "prowlarr": "/ping",
+             "qbittorrent": "/", "bazarr": "/api/system/ping", "seerr": "/api/v1/status"}
     falta = dict(saude)
     for _ in range(TENTATIVAS):
         for n, c in list(falta.items()):
@@ -165,14 +174,59 @@ def login_qbit(u, s):
                    {"Authorization": "Bearer " + (prepara.le_chave("qbittorrent") or "")}, forma=True))
 
 
+def baz(caminho, corpo=None):
+    return certo(pede(BASES["bazarr"] + "/api/" + caminho, "POST" if corpo else "GET", corpo,
+                      {"X-API-KEY": prepara.le_chave("bazarr") or ""}, forma=True, tempo=120))
+
+
+def entra_bazarr(u, s):
+    cod = pede(BASES["bazarr"] + "/api/system/account", "POST", {"action": "login", "username": u, "password": s}, forma=True)[0]
+    if cod == 429:
+        raise Travado("muitas senhas erradas seguidas; espere um minuto e rode de novo")
+    if cod not in (204, 403):
+        raise Falha(f"resposta inesperada ao entrar (codigo {cod})")
+    return cod == 204
+
+
+def login_bazarr(u, s):
+    if not entra_bazarr(u, s):
+        baz("system/settings", [("settings-auth-type", "form"), ("settings-auth-username", u), ("settings-auth-password", s)])
+
+
+def seerr(caminho, metodo="GET", corpo=None):
+    return certo(pede(BASES["seerr"] + "/api/v1" + caminho, metodo, corpo, {"X-Api-Key": prepara.le_chave("seerr") or ""}))
+
+
+def entra_seerr(u, s):
+    cod = pede(BASES["seerr"] + "/api/v1/auth/jellyfin", "POST", {"username": u, "password": s})[0]
+    if cod not in (200, 401, 403):
+        raise Falha(f"resposta inesperada ao entrar (codigo {cod})")
+    return cod == 200
+
+
+def login_seerr(u, s):
+    """A Seerr usa a conta do Jellyfin. Sem serverType ela responde que nao ha administrador."""
+    if certo(pede(BASES["seerr"] + "/api/v1/settings/public"))["mediaServerType"] == NAO_CONFIGURADO:
+        certo(pede(BASES["seerr"] + "/api/v1/auth/jellyfin", "POST",
+                   {"username": u, "password": s, "email": u, "hostname": "jellyfin", "port": PORTA["jellyfin"],
+                    "useSsl": False, "urlBase": "", "serverType": JELLYFIN}))
+    elif not entra_seerr(u, s):
+        raise Falha("ja existe uma conta com outro usuario ou senha")
+
+
 ENTRA = {"jellyfin": prova_jellyfin, "qbittorrent": entra_qbit,
-         "radarr": lambda u, s: entra_arr("radarr", u, s), "prowlarr": lambda u, s: entra_arr("prowlarr", u, s)}
+         "bazarr": entra_bazarr, "seerr": entra_seerr,
+         **{n: (lambda u, s, n=n: entra_arr(n, u, s)) for n in API}}
 
 
 def prova_login(nome, u, s):
     if not ENTRA[nome](u, s):
         raise Falha("a senha certa nao entrou")
-    if ENTRA[nome](u, secrets.token_urlsafe(16)):
+    try:
+        entrou = ENTRA[nome](u, secrets.token_urlsafe(16))
+    except Travado:  # nem avaliou a senha errada: tambem nao entrou
+        entrou = False
+    if entrou:
         raise Falha("aceitou uma senha errada")
 
 
@@ -201,14 +255,14 @@ def liga(dono, onde, tipo, nome, valores, extra=None):
 
 
 def biblioteca(token):
-    pastas = certo(jelly("/Library/VirtualFolders", token=token))
-    if not any(FILMES in (p.get("Locations") or []) for p in pastas):
-        q = urllib.parse.urlencode({"name": "Filmes", "collectionType": "movies", "paths": FILMES, "refreshLibrary": "false"})
-        certo(jelly("/Library/VirtualFolders?" + q, "POST", {"LibraryOptions": {"PreferredMetadataLanguage": "pt-BR", "MetadataCountryCode": "BR",
-                                                                                "PathInfos": [{"Path": FILMES}]}}, token))
-        pastas = certo(jelly("/Library/VirtualFolders", token=token))
-    if not any(FILMES in (p.get("Locations") or []) for p in pastas):
-        raise Falha("a biblioteca Filmes nao foi criada")
+    tem = lambda c: any(c in (p.get("Locations") or []) for p in certo(jelly("/Library/VirtualFolders", token=token)))
+    for nome, tipo, caminho in BIBLIOTECAS:
+        if not tem(caminho):
+            q = urllib.parse.urlencode({"name": nome, "collectionType": tipo, "paths": caminho, "refreshLibrary": "false"})
+            certo(jelly("/Library/VirtualFolders?" + q, "POST", {"LibraryOptions": {
+                "PreferredMetadataLanguage": "pt-BR", "MetadataCountryCode": "BR", "PathInfos": [{"Path": caminho}]}}, token))
+            if not tem(caminho):
+                raise Falha(f"a biblioteca {nome} nao foi criada")
     certo(jelly("/Library/Refresh", "POST", token=token))
 
 
@@ -222,35 +276,93 @@ def chave_jellyfin(token):
     return chave
 
 
-def radarr_qbit():
-    host, porta = INTERNO["qbittorrent"]
-    liga("radarr", "/downloadclient", "QBittorrent", "qBittorrent",
-         {"host": host, "port": porta, "apiKey": prepara.le_chave("qbittorrent"), "username": "", "password": "", "movieCategory": "radarr"},
+def arr_qbit(nome):
+    categoria = {"radarr": "movieCategory", "sonarr": "tvCategory"}[nome]
+    liga(nome, "/downloadclient", "QBittorrent", "qBittorrent",
+         {"host": "qbittorrent", "port": PORTA["qbittorrent"], "apiKey": prepara.le_chave("qbittorrent"), "username": "", "password": "", categoria: nome},
          {"enable": True})
 
 
-def radarr_pasta():
-    if not any(p["path"].rstrip("/") == FILMES for p in arr("radarr", "/rootfolder")):
-        arr("radarr", "/rootfolder", "POST", {"path": FILMES})
+def arr_pasta(nome):
+    if not any(p["path"].rstrip("/") == PASTA[nome] for p in arr(nome, "/rootfolder")):
+        arr(nome, "/rootfolder", "POST", {"path": PASTA[nome]})
 
 
-def radarr_jellyfin(token):
-    host, porta = INTERNO["jellyfin"]
-    liga("radarr", "/notification", "MediaBrowser", "Jellyfin",
-         {"host": host, "port": porta, "apiKey": chave_jellyfin(token), "updateLibrary": True, "notify": False},
-         {"onDownload": True, "onUpgrade": True, "onRename": True, "onMovieDelete": True, "onMovieFileDelete": True})
+def arr_jellyfin(nome, token):
+    apaga = {"radarr": ("onMovieDelete", "onMovieFileDelete"), "sonarr": ("onSeriesDelete", "onEpisodeFileDelete")}[nome]
+    liga(nome, "/notification", "MediaBrowser", "Jellyfin",
+         {"host": "jellyfin", "port": PORTA["jellyfin"], "apiKey": chave_jellyfin(token), "updateLibrary": True, "notify": False},
+         dict.fromkeys(("onDownload", "onUpgrade", "onRename", *apaga), True))
 
 
-def prowlarr_radarr():
-    liga("prowlarr", "/applications", "Radarr", "Radarr",
-         {"prowlarrUrl": INTERNO["prowlarr"], "baseUrl": INTERNO["radarr"], "apiKey": prepara.le_chave("radarr")},
+def prowlarr_arr(nome):
+    liga("prowlarr", "/applications", NOME[nome], NOME[nome],
+         {"prowlarrUrl": f"http://prowlarr:{PORTA['prowlarr']}", "baseUrl": f"http://{nome}:{PORTA[nome]}", "apiKey": prepara.le_chave(nome)},
          {"syncLevel": "fullSync"})
+
+
+def bazarr_idiomas():
+    """Legenda brasileira e, junto, a inglesa. Escolhas feitas depois na tela do Bazarr sao respeitadas."""
+    if baz("system/languages/profiles"):
+        return
+    item = lambda i, l: {"id": i, "language": l, "hi": "False", "forced": "False", "audio_exclude": "False", "audio_only_include": "False"}
+    perfil = [{"profileId": 1, "name": "Brasileira e inglesa", "cutoff": None, "items": [item(1, "pb"), item(2, "en")],
+               "mustContain": [], "mustNotContain": [], "originalFormat": None}]
+    g = [("languages-enabled", "pb"), ("languages-enabled", "en"), ("languages-profiles", json.dumps(perfil))]
+    for t in ("serie", "movie"):
+        g += [(f"settings-general-{t}_default_enabled", "true"), (f"settings-general-{t}_default_profile", "1")]
+    # os dois funcionam sem conta
+    g += [("settings-general-enabled_providers", p) for p in ("subvault", "tvsubtitles")]
+    baz("system/settings", g)
+    if not baz("system/languages/profiles"):
+        raise Falha("os idiomas nao foram guardados")
+
+
+def bazarr_arr(nome):
+    # sem ligacao, ele mostra a versao "unknown" e parece estar tudo bem
+    if (baz("system/status")["data"].get(f"{nome}_version") or "unknown") == "unknown":
+        raise Falha(f"nao conseguiu falar com o {NOME[nome]}")
+
+
+def seerr_bibliotecas():
+    ids = {b["id"] for b in seerr("/settings/jellyfin/library/sync", "POST", {}) if b["type"] in ("movie", "show")}
+    if len(ids) < len(BIBLIOTECAS):
+        raise Falha("a Seerr nao viu as bibliotecas do Jellyfin")
+    for i in ids:
+        seerr("/settings/jellyfin/library/" + urllib.parse.quote(i), "PUT", {"enabled": True})
+
+
+def seerr_arr(nome):
+    item = {"name": NOME[nome], "hostname": nome, "port": PORTA[nome], "apiKey": prepara.le_chave(nome), "useSsl": False, "baseUrl": ""}
+    r = seerr(f"/settings/{nome}/test", "POST", item)
+    if not any(p["path"].rstrip("/") == PASTA[nome] for p in r["rootFolders"]):
+        raise Falha(f"a pasta do {NOME[nome]} nao apareceu")
+    ja = next((x for x in seerr(f"/settings/{nome}") if x["hostname"] == nome), None)
+    if ja:  # so a ligacao; perfil e outras escolhas da pessoa ficam
+        seerr(f"/settings/{nome}/{ja['id']}", "PUT", {k: v for k, v in (ja | item).items() if k != "id"})  # ela recusa receber o proprio id
+        return
+    p = next((x for x in r["profiles"] if x["name"] == PERFIL), r["profiles"][0])
+    item |= {"activeProfileId": p["id"], "activeProfileName": p["name"], "activeDirectory": PASTA[nome], "tags": [], "is4k": False,
+             "isDefault": True, "syncEnabled": True, "preventSearch": False, "tagRequests": False, "overrideRule": []}
+    if nome == "radarr":
+        item["minimumAvailability"] = "released"
+    else:
+        item |= {"seriesType": "standard", "animeSeriesType": "anime", "activeAnimeProfileId": p["id"], "activeAnimeProfileName": p["name"],
+                 "activeAnimeDirectory": PASTA[nome], "animeTags": [], "enableSeasonFolders": True, "monitorNewItems": "all"}
+    seerr(f"/settings/{nome}", "POST", item)
+
+
+def seerr_termina():
+    if certo(pede(BASES["seerr"] + "/api/v1/settings/public"))["initialized"]:
+        return
+    seerr("/settings/main", "POST", {"applicationTitle": "Dreamstasy", "locale": "pt-BR", "localLogin": False})
+    seerr("/settings/initialize", "POST", {})
 
 
 def mesma_copia():
     """O download e a biblioteca precisam poder dividir o mesmo arquivo, sem ocupar o dobro."""
     a = os.path.join(prepara.DADOS, "downloads", ".teste-" + secrets.token_hex(4))
-    b = os.path.join(prepara.DADOS, "biblioteca/filmes", os.path.basename(a))
+    b = os.path.join(prepara.DADOS, "biblioteca", os.path.basename(a))
     try:
         with open(a, "x") as f:
             f.write("x")
@@ -297,17 +409,26 @@ def main():
     etapa("Programas ligados", espera_todos, 1)
     token = etapa("Conta do Jellyfin", lambda: login_jellyfin(u, s))
     try:
-        for n in ("radarr", "prowlarr"):
+        for n in API:
             etapa(f"Conta do {NOME[n]}", lambda: login_arr(n, u, s))
         etapa("Conta do qBittorrent", lambda: login_qbit(u, s))
+        etapa("Conta do Bazarr", lambda: login_bazarr(u, s))
+        etapa("Seerr usa a conta do Jellyfin", lambda: login_seerr(u, s))
         for n in NOME:
             etapa(f"{NOME[n]}: senha certa entra, errada nao", lambda: prova_login(n, u, s), 1)
-        etapa("Biblioteca Filmes no Jellyfin", lambda: biblioteca(token))
-        etapa("Pasta de filmes no Radarr", radarr_pasta)
-        etapa("Radarr fala com o qBittorrent", radarr_qbit)
-        etapa("Radarr avisa o Jellyfin", lambda: radarr_jellyfin(token))
-        etapa("Prowlarr fala com o Radarr", prowlarr_radarr)
-        etapa("Filme baixado nao ocupa espaco em dobro", mesma_copia, 1)
+        etapa("Bibliotecas Filmes e Series no Jellyfin", lambda: biblioteca(token))
+        for n in PASTA:
+            etapa(f"Pasta do {NOME[n]}", lambda: arr_pasta(n))
+            etapa(f"{NOME[n]} fala com o qBittorrent", lambda: arr_qbit(n))
+            etapa(f"{NOME[n]} avisa o Jellyfin", lambda: arr_jellyfin(n, token))
+            etapa(f"Prowlarr fala com o {NOME[n]}", lambda: prowlarr_arr(n))
+            etapa(f"Bazarr fala com o {NOME[n]}", lambda: bazarr_arr(n), 10)
+        etapa("Idiomas das legendas no Bazarr", bazarr_idiomas)
+        etapa("Seerr ve as bibliotecas", seerr_bibliotecas)
+        for n in PASTA:
+            etapa(f"Seerr fala com o {NOME[n]}", lambda: seerr_arr(n))
+        etapa("Seerr pronta para pedidos", seerr_termina)
+        etapa("Video baixado nao ocupa espaco em dobro", mesma_copia, 1)
     finally:
         try:
             jelly("/Sessions/Logout", "POST", token=token)

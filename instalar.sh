@@ -63,7 +63,7 @@ if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; t
 fi
 docker info >/dev/null 2>&1 || systemctl start docker || para "o Docker nao ligou."
 if [ ! -f "$casa/compose.yaml" ] || [ -z "$(dc ps -q 2>/dev/null)" ]; then
-  for p in 8096 7878 9696 8080; do
+  for p in 8096 5055 7878 8989 9696 6767 8080; do
     [ -z "$(ss -Hltn "sport = :$p")" ] || para "a porta $p ja esta em uso por outro programa."
   done
 fi
@@ -99,13 +99,13 @@ if [ "$aqui" != "$casa" ]; then
 fi
 printf 'DS_UID=%s\nDS_GID=%s\nDS_DADOS=%s\nDS_TZ=%s\n' "$(id -u dreamstasy)" "$(id -g dreamstasy)" "$dados" "${fuso:-Etc/UTC}" > "$casa/ajustes.env"
 install -d -o dreamstasy -g dreamstasy -m 700 "$casa/config"
-for p in jellyfin radarr prowlarr qbittorrent; do install -d -o dreamstasy -g dreamstasy -m 700 "$casa/config/$p"; done
+for p in jellyfin seerr radarr sonarr prowlarr bazarr qbittorrent; do install -d -o dreamstasy -g dreamstasy -m 700 "$casa/config/$p"; done
 [ -d "$dados" ] || install -d -o dreamstasy -g dreamstasy -m 2775 "$dados"
-for p in downloads biblioteca biblioteca/filmes; do
+for p in downloads biblioteca biblioteca/filmes biblioteca/series; do
   [ -d "$dados/$p" ] || install -d -o dreamstasy -g dreamstasy -m 2775 "$dados/$p"
 done
 
-echo "4/5 Baixando e ligando os programas (cerca de 1 GB na primeira vez)"
+echo "4/5 Baixando e ligando os programas (cerca de 1,5 GB na primeira vez)"
 for n in 1 2 3; do
   ! dc --profile configura pull --quiet 2>"$casa/ultimo-erro.log" || break
   [ "$n" -lt 3 ] || para "o download nao terminou. Rode de novo para continuar. Detalhes em $casa/ultimo-erro.log"
@@ -126,6 +126,7 @@ eu=$(ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p
 echo
 echo "Pronto! O mesmo usuario e senha valem em todos:"
 echo "   Assistir        http://${eu:-localhost}:8096"
-echo "   Pedir filmes    http://${eu:-localhost}:7878"
+echo "   Pedir           http://${eu:-localhost}:5055"
 echo "   Fontes de busca http://${eu:-localhost}:9696   (vem vazio: adicione as que voce pode usar)"
 echo "   Downloads       http://${eu:-localhost}:8080"
+echo "   Ajustes finos   Radarr :7878, Sonarr :8989, Bazarr (legendas) :6767"

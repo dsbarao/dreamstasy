@@ -8,6 +8,8 @@ import prepara
 
 U, S = "pessoa", "senha bem 'longa' \"e\" $HOME ção"
 CHAVE_JF = "f" * 8 + "0" * 24
+CHAVE_SEERR = "S3err" * 8
+ARR = ("radarr", "sonarr", "prowlarr", "qbittorrent", "bazarr")
 
 
 class Simulado(http.server.BaseHTTPRequestHandler):
@@ -81,6 +83,45 @@ class Simulado(http.server.BaseHTTPRequestHandler):
         else: m["itens"][onde].append(self.d | {"id": len(m["itens"][onde]) + 1})
         self.fala(201, self.d)
 
+    def bazarr(self, m):
+        c, d = self.c, self.d or {}
+        if c == "/api/system/ping": return self.fala(200, {"status": "OK"})
+        if c == "/api/system/account":  # como o real: a senha certa ja conhecida entra mesmo travado, e nao zera a conta
+            if m["conta"] == (d["username"], d["password"]): return self.fala(204)
+            m["erros"] += 1; return self.fala(429 if m["erros"] > 5 else 403)
+        if self.headers.get("X-API-KEY") != prepara.le_chave("bazarr", m["config"]): return self.fala(401)
+        if c == "/api/system/status": return self.fala(200, {"data": {"radarr_version": m["versao"], "sonarr_version": m["versao"]}})
+        if c == "/api/system/languages/profiles": return self.fala(200, m["perfis"])
+        if "settings-auth-username" in d: m["conta"] = (d["settings-auth-username"], d["settings-auth-password"])
+        if "languages-profiles" in d: m["perfis"] = json.loads(d["languages-profiles"])
+        self.fala(204)
+
+    def seerr(self, m):
+        c, k, d = self.c[len("/api/v1"):], (self.command, self.c[len("/api/v1"):]), self.d
+        if c == "/status": return self.fala(200, {})
+        if c == "/settings/public": return self.fala(200, {"initialized": m["pronto"], "mediaServerType": 2 if m["conta"] else 4})
+        if c == "/auth/jellyfin":
+            if (d["username"], d["password"]) != m["jellyfin"]["conta"]: return self.fala(401)
+            if m["conta"]: return self.fala(500 if d.get("hostname") else 200, {})
+            if not d.get("hostname") or d.get("serverType") != 2: return self.fala(500)
+            m["conta"] = m["jellyfin"]["conta"]; return self.fala(200, {})
+        if self.headers.get("X-Api-Key") != CHAVE_SEERR or not m["conta"]: return self.fala(403)
+        if c == "/settings/jellyfin/library/sync":
+            m["libs"] = [{"id": str(i), "type": t, "enabled": False} for i, t in enumerate(("movie", "show"))]; return self.fala(200, m["libs"])
+        if c.startswith("/settings/jellyfin/library/"): m["libs"][int(c[-1])]["enabled"] = d["enabled"]; return self.fala(200, {})
+        if c == "/settings/initialize": m["pronto"] = True; return self.fala(200, {})
+        if c == "/settings/main": return self.fala(200, {"apiKey": CHAVE_SEERR})
+        nome = c.split("/")[2]
+        if c.endswith("/test"):
+            if d["apiKey"] != prepara.le_chave(nome, m["config"]): return self.fala(500)
+            return self.fala(200, {"profiles": [{"id": 1, "name": "Any"}, {"id": 6, "name": "HD - 720p/1080p"}],
+                                   "rootFolders": [{"path": "/dados/biblioteca/" + {"radarr": "filmes", "sonarr": "series"}[nome]}]})
+        if self.command == "POST": m[nome].append(d | {"id": len(m[nome])})
+        if self.command == "PUT":
+            if "id" in d: return self.fala(400)
+            m[nome][int(c[-1])] = d | {"id": int(c[-1])}
+        self.fala(200, m[nome])
+
     def qbit(self, m):
         if self.c == "/": return self.fala(200)
         if self.c == "/api/v2/auth/login": return self.fala(204 if m["conta"] == (self.d["username"], self.d["password"]) else 401)
@@ -98,20 +139,25 @@ class Nucleo(unittest.TestCase):
         self.config, self.dados = os.path.join(t.name, "config"), os.path.join(t.name, "dados")
         self.env = os.environ | {"DS_CONFIG": self.config, "DS_DADOS": self.dados, "DS_ESPERA": "0.01", "DS_TENTATIVAS": "3"}
         self.assertEqual(self.roda("prepara.py").returncode, 0)
-        k = {n: prepara.le_chave(n, self.config) for n in ("radarr", "prowlarr", "qbittorrent")}
-        self.segredos = [*k.values(), CHAVE_JF, S]
+        k = {n: prepara.le_chave(n, self.config) for n in ARR}
+        prepara.grava_novo(self.config + "/seerr/settings.json", json.dumps({"clientId": "x", "main": {"apiKey": CHAVE_SEERR}}, indent=1))
+        self.segredos = [*k.values(), CHAVE_JF, CHAVE_SEERR, S]
         base = {"pedidos": [], "conta": None, "config": self.config}
         host = ("host", "port", "apiKey")
         self.m = {
             "jellyfin": {"tipo": "jellyfin", "pronto": False, "existe": False, "bib": [], "chaves": [], "passe": {}},
-            "radarr": {"tipo": "arr", "nome": "radarr", "itens": {"rootfolder": [], "downloadclient": [], "notification": []},
-                       "modelos": {"downloadclient": [modelo("QBittorrent", *host, "username", "password", "movieCategory")],
-                                   "notification": [modelo("MediaBrowser", *host, "updateLibrary", "notify")]},
-                       "confere": lambda v: v["apiKey"] in (k["qbittorrent"], CHAVE_JF)},
+            **{n: {"tipo": "arr", "nome": n, "itens": {"rootfolder": [], "downloadclient": [], "notification": []},
+                   "modelos": {"downloadclient": [modelo("QBittorrent", *host, "username", "password", cat)],
+                               "notification": [modelo("MediaBrowser", *host, "updateLibrary", "notify")]},
+                   "confere": lambda v: v["apiKey"] in (k["qbittorrent"], CHAVE_JF)}
+               for n, cat in (("radarr", "movieCategory"), ("sonarr", "tvCategory"))},
             "prowlarr": {"tipo": "arr", "nome": "prowlarr", "itens": {"applications": []},
-                         "modelos": {"applications": [modelo("Radarr", "prowlarrUrl", "baseUrl", "apiKey")]},
-                         "confere": lambda v: v["apiKey"] == k["radarr"]},
+                         "modelos": {"applications": [modelo(n, "prowlarrUrl", "baseUrl", "apiKey") for n in ("Radarr", "Sonarr")]},
+                         "confere": lambda v: v["apiKey"] == k[v["baseUrl"][7:13]]},
+            "bazarr": {"tipo": "bazarr", "versao": "4.0", "perfis": [], "erros": 0},
+            "seerr": {"tipo": "seerr", "pronto": False, "radarr": [], "sonarr": [], "libs": []},
             "qbittorrent": {"tipo": "qbit"}}
+        self.m["seerr"]["jellyfin"] = self.m["jellyfin"]
         for n, m in self.m.items():
             for a, b in base.items(): m.setdefault(a, copy.copy(b))
             s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Simulado); s.m = m
@@ -128,8 +174,8 @@ class Nucleo(unittest.TestCase):
     def configura(self, u=U, s=S): return self.roda("configura.py", f"{u}\n{s}\n")
 
     def test_prepara(self):
-        antes = {n: prepara.le_chave(n, self.config) for n in ("radarr", "prowlarr", "qbittorrent")}
-        self.assertEqual(len(set(antes.values())), 3)
+        antes = {n: prepara.le_chave(n, self.config) for n in ARR}
+        self.assertEqual(len(set(antes.values())), 5)
         self.assertEqual(self.roda("prepara.py").returncode, 0)
         self.assertEqual(antes, {n: prepara.le_chave(n, self.config) for n in antes})
         for raiz, _, arqs in os.walk(self.config):
@@ -139,11 +185,15 @@ class Nucleo(unittest.TestCase):
     def test_instala_e_repete(self):
         r = self.configura(); self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         for n, m in self.m.items(): self.assertEqual(m["conta"], (U, S), n)
-        estado = json.dumps([self.m["radarr"]["itens"], self.m["prowlarr"]["itens"], self.m["jellyfin"]["bib"], self.m["jellyfin"]["chaves"]])
+        fotografa = lambda: json.dumps([[self.m[n]["itens"] for n in ("radarr", "sonarr", "prowlarr")], [self.m["jellyfin"][x] for x in ("bib", "chaves")],
+                                        [self.m["seerr"][x] for x in ("radarr", "sonarr", "libs", "pronto")], self.m["bazarr"]["perfis"]])
+        estado = fotografa()
+        self.assertEqual([x["activeProfileId"] for n in ("radarr", "sonarr") for x in self.m["seerr"][n]], [6, 6])
         r = self.configura(); self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(estado, json.dumps([self.m["radarr"]["itens"], self.m["prowlarr"]["itens"], self.m["jellyfin"]["bib"], self.m["jellyfin"]["chaves"]]))
+        self.assertEqual(estado, fotografa())
         self.assertEqual(sum(p == ("PUT", "/api/v3/config/host/1") for p in self.m["radarr"]["pedidos"]), 1)
-        self.assertEqual(os.listdir(self.dados + "/biblioteca/filmes"), ["LEIA-ME.txt"])
+        self.assertEqual(sorted(os.listdir(self.dados + "/biblioteca")), ["filmes", "series"])
+        for p in ("filmes", "series"): self.assertEqual(os.listdir(f"{self.dados}/biblioteca/{p}"), ["LEIA-ME.txt"])
         self.assertIn(("POST", "/Library/Refresh"), self.m["jellyfin"]["pedidos"])
 
     def test_outra_senha_nao_troca_nada(self):
@@ -153,13 +203,15 @@ class Nucleo(unittest.TestCase):
 
     def test_retoma_depois_de_falhar(self):
         for n, fim in (("jellyfin", "/Startup/Complete"), ("jellyfin", "/Auth/Keys"), ("radarr", "/config/host/1"),
-                       ("radarr", "/downloadclient/test"), ("prowlarr", "/applications"), ("qbittorrent", "/setPreferences")):
+                       ("radarr", "/downloadclient/test"), ("prowlarr", "/applications"), ("qbittorrent", "/setPreferences"),
+                       ("bazarr", "/system/settings"), ("seerr", "/auth/jellyfin"), ("seerr", "/library/sync"), ("seerr", "/sonarr/test"), ("seerr", "/initialize")):
             with self.subTest(fim):
                 self.m[n]["cai"] = [fim, 3]
                 r = self.configura(); self.assertEqual(r.returncode, 1, r.stdout); self.assertIn("[falhou]", r.stdout)
                 self.m[n]["cai"] = None
                 self.assertEqual(self.configura().returncode, 0)
-                self.assertEqual([len(x) for x in self.m["radarr"]["itens"].values()], [1, 1, 1])
+                for x in ("radarr", "sonarr"):
+                    self.assertEqual([len(y) for y in self.m[x]["itens"].values()], [1, 1, 1]); self.assertEqual(len(self.m["seerr"][x]), 1)
                 self.doCleanups(); self.setUp()
 
     def test_falha_curta_se_resolve(self):
@@ -175,6 +227,19 @@ class Nucleo(unittest.TestCase):
             __eq__ = lambda *a: True
         self.m["qbittorrent"]["conta"] = Tudo()
         r = self.configura(); self.assertEqual(r.returncode, 1); self.assertIn("aceitou uma senha errada", r.stdout)
+
+    def test_bazarr_desligado_reprova(self):
+        self.m["bazarr"]["versao"] = "unknown"
+        r = self.configura(); self.assertEqual(r.returncode, 1); self.assertIn("[falhou] Bazarr fala com o Radarr", r.stdout)
+
+    def test_bazarr_travado_por_senhas_erradas(self):
+        self.configura(); self.m["bazarr"]["erros"] = 9
+        r = self.configura(); self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_escolhas_da_pessoa_ficam(self):
+        self.configura(); self.m["seerr"]["radarr"][0]["activeProfileId"] = 1; self.m["bazarr"]["perfis"][0]["name"] = "Meu"
+        self.assertEqual(self.configura().returncode, 0)
+        self.assertEqual((self.m["seerr"]["radarr"][0]["activeProfileId"], self.m["bazarr"]["perfis"][0]["name"]), (1, "Meu"))
 
     def test_entrada_ruim(self):
         for u, s in ((U, "curta"), ("a", S), ("com espaco", S), (U, " " + S), ("", "")):
