@@ -2,7 +2,7 @@
 
 Um servidor de filmes e séries que se instala sozinho: você escolhe **um usuário e uma senha**, e os programas já ficam ligados um no outro.
 
-> **Em construção.** A instalação pela página já foi provada em um Debian 13 limpo. Falta testar em outros sistemas.
+> **Em construção.** A instalação pela página já foi provada em um Debian 13 e em um Ubuntu 26.04 limpos. Falta testar em outros sistemas.
 
 | Programa | Para quê |
 |---|---|

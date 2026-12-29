@@ -36,7 +36,12 @@ fi
 if [ -z "$modo$jeito" ] || [ "$modo$jeito" = --senha ]; then
   # A página roda sem poder de administrador. Ela só entrega usuário e senha; quem instala é este arquivo.
   [ -n "$modo" ] || bash "$aqui/instalar.sh" --conferir
-  [ -z "$(ss -Hltn "sport = :$porta")" ] || para "a porta $porta já está em uso. Feche a outra página ou use --terminal."
+  for n in {1..40}; do
+    [ -n "$(ss -Hltn "sport = :$porta")" ] || break
+    [ "$n" != 2 ] || echo "   Esperando a página anterior fechar"
+    [ "$n" -lt 40 ] || para "a porta $porta já está em uso. Feche a outra página ou use --terminal."
+    sleep 1
+  done
   if ! command -v python3 >/dev/null; then
     { apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y python3; } >/dev/null 2>&1 || para "falta o Python 3. Use --terminal."
   fi
@@ -57,7 +62,12 @@ if [ -z "$modo$jeito" ] || [ "$modo$jeito" = --senha ]; then
   echo; echo "Abra no navegador, neste computador ou em outro da casa:"; echo
   echo "   http://${eu:-localhost}:$porta/#$codigo"; echo
   echo "Deixe este terminal aberto até terminar."
-  ! ufw status 2>/dev/null | grep -q "Status: active" || echo "Se não abrir em outro aparelho, o firewall está barrando: use neste computador, ou --terminal."
+  ! ufw status 2>/dev/null | grep -q "Status: active" || {
+    echo; echo "O firewall desta máquina barra a página nos outros aparelhos. Para liberar, rode em outro terminal:"
+    echo "   sudo ufw allow $porta/tcp"
+    echo "e, quando terminar:"
+    echo "   sudo ufw delete allow $porta/tcp"
+  }
   if [ -n "${SUDO_USER:-}" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open >/dev/null; then
     d=/run/user/$(id -u "$SUDO_USER")
     runuser -u "$SUDO_USER" -- env XDG_RUNTIME_DIR="$d" DBUS_SESSION_BUS_ADDRESS="unix:path=$d/bus" xdg-open "http://localhost:$porta/#$codigo" >/dev/null 2>&1 7<&- 8>&- &
@@ -72,7 +82,11 @@ if [ -z "$modo$jeito" ] || [ "$modo$jeito" = --senha ]; then
   para "a página fechou antes de terminar. Rode de novo."
 fi
 
-exec 9>/run/lock/dreamstasy.lock; flock -n 9 || para "outra instalação está em andamento."
+if [ "$modo" != --conferir ]; then
+  exec 9>/run/lock/dreamstasy.lock
+  # fechar o terminal nem sempre para a instalação anterior: ela pode estar terminando sozinha
+  flock -n 9 || { echo "   Esperando a instalação anterior terminar"; flock -w "${DS_ESPERA_TRAVA:-300}" 9 || para "outra instalação está em andamento."; }
+fi
 dc() { docker compose --project-directory "$casa" --env-file "$casa/ajustes.env" -f "$casa/compose.yaml" "$@"; }
 
 # se a vez anterior foi interrompida, o configurador dela pode continuar vivo e atrapalhar este

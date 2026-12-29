@@ -1,5 +1,5 @@
 # bash fecha_terminal.sh "8 11 14": abre a página, manda instalar, fecha o terminal no meio e retoma por outra página. Apaga os ajustes.
-abre() { (setsid sudo bash ds/instalar.sh > "$1" 2>&1 </dev/null &); for i in $(seq 40); do grep -q "#" "$1" && break; sleep .5; done; c=$(sed -n 's/.*#//p' "$1"); }
+abre() { (setsid sudo bash ds/instalar.sh > "$1" 2>&1 </dev/null &); for i in $(seq 120); do grep -q "#" "$1" && break; sleep .5; done; c=$(sed -n 's/.*#//p' "$1"); }
 pede() { curl -s -o /dev/null -H "X-Codigo: $c" -H 'Content-Type: application/json' "$@"; }
 for t in $1; do
   echo apagar | script -qec "sudo bash /opt/dreamstasy/instalar.sh --remover" /dev/null >/dev/null

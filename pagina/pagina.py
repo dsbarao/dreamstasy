@@ -30,7 +30,7 @@ def le_linha(t):
     elif m := re.fullmatch(r"([1-5])/[25] (.+)", t):
         estado["etapa"], estado["agora"] = m[1], m[2]
         estado["avanco"] += 1
-    elif m := re.fullmatch(r"   (Instalando o Docker .+)", t):
+    elif m := re.fullmatch(r"   (Instalando o Docker .+|Esperando .+)", t):
         estado["agora"] = m[1]
     elif m := re.fullmatch(r"  \[ok\] (.+)", t):
         estado["agora"] = m[1]
