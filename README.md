@@ -2,7 +2,9 @@
 
 Um servidor de filmes e séries que se instala sozinho: você escolhe **um usuário e uma senha**, e os programas já ficam ligados um no outro.
 
-> **Em construção.** A instalação pela página já foi provada em um Debian 13 e em um Ubuntu 26.04 limpos. Falta testar em outros sistemas.
+![Página inicial do Dreamstasy, com dados de exemplo](imagens/pagina-inicial.png)
+
+> **Versão de teste.** Instalar, atualizar e restaurar já foram provados em um Debian 13 e em um Ubuntu 26.04 limpos. Falta testar em outros sistemas, em NAS e em ARM.
 
 | Programa | Para quê |
 |---|---|
@@ -20,10 +22,11 @@ Um servidor de filmes e séries que se instala sozinho: você escolhe **um usuá
 Linux (Debian ou Ubuntu; nos outros, com o Docker já instalado), 4 GB de memória e 10 GB livres.
 
 ```bash
-sudo bash instalar.sh
+curl -fsSL https://codeberg.org/CONTA/dreamstasy/archive/principal.tar.gz | tar xz
+sudo bash dreamstasy/instalar.sh
 ```
 
-Ele mostra um endereço. Abra no navegador, escolha usuário e senha e clique em **Instalar**. Prefere sem navegador? Use `sudo bash instalar.sh --terminal`.
+Ele mostra um endereço. Abra no navegador, escolha usuário e senha e clique em **Instalar**. Prefere sem navegador? Use `sudo bash dreamstasy/instalar.sh --terminal`.
 
 Se algo falhar, rode de novo com o mesmo usuário e senha: o que já deu certo é mantido.
 
@@ -63,7 +66,7 @@ sudo bash /opt/dreamstasy/instalar.sh --copiar /pasta/de/destino
 Guarda logins, ajustes e pedidos em um arquivo, sem os vídeos. O arquivo contém as chaves dos programas: guarde em lugar seguro. Para voltar a ele, nesta máquina ou em outra:
 
 ```bash
-sudo bash instalar.sh --restaurar arquivo.tar.gz
+sudo bash dreamstasy/instalar.sh --restaurar arquivo.tar.gz
 ```
 
 Os vídeos precisam ser levados à parte, para a mesma pasta.
@@ -81,7 +84,7 @@ Os vídeos nunca são apagados.
 - As chaves entre os programas são criadas na sua máquina e não aparecem na tela.
 - A página de instalação roda sem poder de administrador, só aceita quem tem o código do endereço e fecha sozinha no fim. A senha passa pela sua rede sem criptografia, como no uso normal desses programas: instale em uma rede de confiança.
 - A página inicial lê as chaves de quatro programas na própria máquina e não as mostra. Ela não consegue alterar os arquivos deles.
-- O instalador não abre portas no roteador e não envia dados sobre você. Uma vez por dia, com a página inicial aberta, ela lê no GitHub o número da versão mais nova.
+- O instalador não abre portas no roteador e não envia dados sobre você. Uma vez por dia, com a página inicial aberta, ela lê no site do projeto o número da versão mais nova.
 - Legendas vêm de sites que não pedem conta. Para séries há português; para filmes, quase só inglês. Para filmes em português, use o quadro "Legendas em português" da página inicial para entrar na sua conta gratuita do [OpenSubtitles](https://www.opensubtitles.com/). É opcional; a senha dela fica guardada no Bazarr, na sua máquina, e entra na cópia de segurança.
 - Nenhuma fonte de busca vem pronta. Adicione só as que você tem direito de usar.
 - Ao baixar por torrent, você também envia o arquivo a outras pessoas e responde pelo que compartilha.
@@ -102,8 +105,14 @@ Os testes com os programas reais estão em [testes/real](testes/real/LEIA-ME.md)
 
 1. Mude o número em `versao` e em `pagina/novidades.json`, e escreva ali as novidades.
 2. Rode os testes, os simulados e os reais.
-3. Envie a marca `vNÚMERO` **antes** do ramo `principal`: o aviso aparece quando o `novidades.json` novo chega ao ramo, e o pacote já precisa existir.
+3. Salve e rode `bash ferramentas/publica.sh`. Sem mais nada, ele só confere; com `--enviar`, envia. A marca `vNÚMERO` vai **antes** do ramo `principal`, porque o aviso aparece quando o ramo muda, e o pacote já precisa existir.
 
-O campo `projeto` do `novidades.json` diz onde procurar, no formato `dono/dreamstasy`. Vazio, nada é procurado.
+O campo `projeto` do `novidades.json` é o endereço do projeto, no Codeberg ou no GitHub. Vazio, nada é procurado.
+
+## Problemas e licença
+
+Achou um problema? Abra um relato na página do projeto, sem senhas, chaves nem endereços seus.
+
+O Dreamstasy não é feito nem apoiado pelos criadores dos programas que ele instala; os nomes são deles.
 
 Licença MIT. Os programas instalados têm as próprias licenças. Os projetos [jelly-stack](https://github.com/VitorMartinsAlves/jelly-stack) e [arrstack](https://github.com/LavX/arrstack) ajudaram na pesquisa.

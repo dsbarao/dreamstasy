@@ -153,6 +153,16 @@ class Inicio(unittest.TestCase):
     def test_so_pergunta_quando_alguem_olha(self):
         time.sleep(.5); self.assertEqual(self.m.pedidos, [])
 
+    def test_onde_procurar_a_versao(self):
+        funcao = re.search(r"^fonte_de\(\).*?^}", open(RAIZ + "/instalar.sh").read(), re.S | re.M)[0]
+        for p, f, a in (("https://codeberg.org/alguem/dreamstasy", "https://codeberg.org/alguem/dreamstasy/raw/branch/principal/pagina", "https://codeberg.org/alguem/dreamstasy/archive"),
+                        ("https://github.com/alguem/dreamstasy", "https://raw.githubusercontent.com/alguem/dreamstasy/principal/pagina", "https://github.com/alguem/dreamstasy/archive/refs/tags"),
+                        ("", None, None), ("https://outro.example/a/b", None, None), ("https://github.com/a/b/../c", None, None), ("https://github.com/a/b;id", None, None)):
+            r = subprocess.run(["bash", "-c", funcao + '; fonte_de "$1"', "x", p], capture_output=True, text=True).stdout.split()
+            self.assertEqual(r, [f, a] if f else [])
+            py = subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import inicio; print(inicio.fonte(sys.argv[2]))", RAIZ + "/nucleo", p], capture_output=True, text=True)
+            self.assertEqual((py.stdout.strip(), py.returncode), (str(f), 0), py.stderr[-300:])
+
     def test_pagina_fechada_para_fora(self):
         cod, html = self.pede("/"); regra = self.r.getheader("Content-Security-Policy")
         self.assertEqual(cod, 200); self.assertIn("default-src 'none'", regra); self.assertNotIn("unsafe", regra)

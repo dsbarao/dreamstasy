@@ -127,13 +127,19 @@ def dispensa(i, sim):
 NUMERO = re.compile(r"\d{1,4}(\.\d{1,4}){1,3}")
 
 
+def fonte(projeto):
+    """Pasta publica onde fica o novidades.json do ramo principal, a partir do endereco do projeto."""
+    m = re.fullmatch(r"https://(codeberg\.org|github\.com)/([\w.-]+/[\w.-]+)", projeto, re.A)
+    return m and (f"https://codeberg.org/{m[2]}/raw/branch/principal/pagina" if m[1] == "codeberg.org" else f"https://raw.githubusercontent.com/{m[2]}/principal/pagina")
+
+
 def olha_novidades():
     """Uma vez por dia, com alguem olhando, le o arquivo publico da versao mais nova. Nao manda nada sobre a pessoa nem sobre a maquina."""
     with open(NOVIDADES, encoding="utf-8") as f:
         d = json.load(f)
     atual, projeto = d["versao"], d.get("projeto") or ""
     estado["versao"] = dict(estado["versao"] or {"nova": None}, atual=atual)
-    onde = os.environ.get("DS_FONTE") or (re.fullmatch(r"[\w.-]+/[\w.-]+", projeto) and f"https://raw.githubusercontent.com/{projeto}/principal/pagina")
+    onde = os.environ.get("DS_FONTE") or fonte(projeto)
     if not onde:
         return 86400
     try:

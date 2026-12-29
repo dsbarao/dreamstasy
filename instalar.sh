@@ -87,12 +87,19 @@ fi
 
 # Atualizar a partir da instalação: baixa a versão nova e entrega o trabalho ao instalador dela
 pega() { if command -v curl >/dev/null; then curl -fsSL --retry 2 --connect-timeout 20 -o "$2" "$1"; else wget -q -T 20 -O "$2" "$1"; fi; }
+fonte_de() { # endereço do projeto -> pasta do novidades.json e início do endereço dos pacotes
+  [[ $1 =~ ^https://(codeberg\.org|github\.com)/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)$ ]] || return 1
+  case ${BASH_REMATCH[1]} in
+    codeberg.org) echo "$1/raw/branch/principal/pagina $1/archive";;
+    github.com) echo "https://raw.githubusercontent.com/${BASH_REMATCH[2]}/principal/pagina $1/archive/refs/tags";;
+  esac
+}
 le_json() { sed -n "s/^ *\"$1\": *\"\([^\"]*\)\".*/\1/p" "$2" | head -1; }
 if [ "$modo" = --atualizar ] && [ "$aqui" = "$casa" ] && [ -z "${DS_SOLTO:-}" ] && [ -f "$casa/instalado" ]; then
   [ ! -f "$casa/atualizando" ] || bash "$0" --voltar || exit 1
   projeto=$(le_json projeto "$casa/pagina/novidades.json")
-  if [ -n "${DREAMSTASY_FONTE:-}" ]; then fonte=$DREAMSTASY_FONTE # só para testes
-  elif [[ $projeto =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then fonte=https://raw.githubusercontent.com/$projeto/principal/pagina
+  if [ -n "${DREAMSTASY_FONTE:-}" ]; then fonte=$DREAMSTASY_FONTE pacotes=$DREAMSTASY_FONTE # só para testes
+  elif onde=$(fonte_de "$projeto"); then fonte=${onde% *} pacotes=${onde#* }
   else para "esta versão não sabe onde buscar a nova. Baixe-a e rode este comando de dentro da pasta dela."; fi
   nova=$casa/nova; rm -rf "$nova"; mkdir -m 700 "$nova"; trap 'rm -rf "$nova"' EXIT
   pega "$fonte/novidades.json" "$nova/novidades.json" || para "não consegui ver se há versão nova. Confira a internet e tente de novo."
@@ -100,8 +107,7 @@ if [ "$modo" = --atualizar ] && [ "$aqui" = "$casa" ] && [ -z "${DS_SOLTO:-}" ] 
   [[ $v =~ ^[0-9]{1,4}(\.[0-9]{1,4}){1,3}$ ]] || para "a resposta sobre a versão nova veio estranha. Nada foi alterado."
   if [ "$v" = "$tem" ] || [ "$(printf '%s\n%s\n' "$tem" "$v" | sort -V | tail -1)" = "$tem" ]; then echo "Você já está na versão mais nova ($tem)."; exit 0; fi
   echo "Baixando o Dreamstasy $v"
-  if [ -n "${DREAMSTASY_FONTE:-}" ]; then pacote=$fonte/v$v.tar.gz; else pacote=https://github.com/$projeto/archive/refs/tags/v$v.tar.gz; fi
-  pega "$pacote" "$nova/pacote.tar.gz" || para "o download não terminou. Nada foi alterado."
+  pega "$pacotes/v$v.tar.gz" "$nova/pacote.tar.gz" || para "o download não terminou. Nada foi alterado."
   mkdir "$nova/v"; tar -C "$nova/v" --strip-components=1 --no-same-owner -xzf "$nova/pacote.tar.gz" 2>/dev/null || para "o arquivo baixado veio com defeito. Nada foi alterado."
   [ "$(cat "$nova/v/versao" 2>/dev/null)" = "$v" ] && [ -f "$nova/v/instalar.sh" ] || para "o arquivo baixado não é a versão $v. Nada foi alterado."
   trap 'rm -rf "$nova"' EXIT; trap : INT TERM # quem cuida do Ctrl+C é o instalador novo
