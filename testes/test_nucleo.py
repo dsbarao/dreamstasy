@@ -55,7 +55,9 @@ class Simulado(http.server.BaseHTTPRequestHandler):
             if c == "/Startup/Complete": m["pronto"] = True
             return self.fala(204)
         if f'Token="{CHAVE_JF_SEERR}"' in cab:
-            if k == ("GET", "/Users"): return self.fala(200, [{"Name": "outra", "Id": "o1"}, {"Name": m["conta"][0], "Id": "u1"}])
+            if k == ("GET", "/Users"): return self.fala(200, [{"Name": "outra", "Id": "o1"}, {"Name": (m["conta"] or [""])[0], "Id": "u1"}])
+            if k == ("GET", "/Library/VirtualFolders"): return self.fala(200, m["bib"])
+            if k == ("GET", "/Auth/Keys"): return self.fala(200, {"Items": m["chaves"]})
             if k == ("POST", "/Users/Password") and self.q["userId"] == "u1":
                 m["conta"] = (m["conta"][0], self.d["NewPw"]); m["passe"].clear(); return self.fala(204)
             return self.fala(403)
@@ -80,6 +82,7 @@ class Simulado(http.server.BaseHTTPRequestHandler):
         if c == "/config/host/1":
             if self.d["password"] != self.d["passwordConfirmation"]: return self.fala(400)
             m["conta"] = (self.d["username"], self.d["password"]); return self.fala(202, self.d)
+        if c in ("/movie", "/series", "/indexer"): return self.fala(200, [{}] * m.get("tem", 0))
         onde, _, resto = c[1:].partition("/")
         if onde not in m["itens"]: return self.fala(404)
         if resto == "schema": return self.fala(200, copy.deepcopy(m["modelos"][onde]))
@@ -125,6 +128,7 @@ class Simulado(http.server.BaseHTTPRequestHandler):
         if c.startswith("/settings/jellyfin/library/"): m["libs"][int(c[-1])]["enabled"] = d["enabled"]; return self.fala(200, {})
         if c == "/settings/initialize": m["pronto"] = True; return self.fala(200, {})
         if c == "/settings/main": return self.fala(200, {"apiKey": CHAVE_SEERR})
+        if c == "/request": return self.fala(200, {"pageInfo": {"results": m.get("tem", 0)}})
         nome = c.split("/")[2]
         if c.endswith("/test"):
             if d["apiKey"] != prepara.le_chave(nome, m["config"]): return self.fala(500)
@@ -140,6 +144,7 @@ class Simulado(http.server.BaseHTTPRequestHandler):
         if self.c == "/": return self.fala(200)
         if self.c == "/api/v2/auth/login": return self.fala(204 if m["conta"] == (self.d["username"], self.d["password"]) else 401)
         if self.headers.get("Authorization") != "Bearer " + prepara.le_chave("qbittorrent", m["config"]): return self.fala(403)
+        if self.c == "/api/v2/torrents/info": return self.fala(200, [{}] * m.get("tem", 0))
         j = json.loads(self.d["json"]); m["conta"] = (j["web_ui_username"], j["web_ui_password"]); self.fala(200)
 
 
@@ -279,6 +284,20 @@ class Nucleo(unittest.TestCase):
         self.configura(); self.m["seerr"]["radarr"][0]["activeProfileId"] = 1; self.m["bazarr"]["perfis"][0]["name"] = "Meu"
         self.assertEqual(self.configura().returncode, 0)
         self.assertEqual((self.m["seerr"]["radarr"][0]["activeProfileId"], self.m["bazarr"]["perfis"][0]["name"]), (1, "Meu"))
+
+    def test_confere_sem_alterar_nada(self):
+        self.assertEqual(self.roda("configura.py", args=["conta"]).returncode, 1)  # antes de instalar
+        self.configura()
+        for n, q in (("radarr", 3), ("sonarr", 2), ("prowlarr", 1), ("qbittorrent", 4), ("seerr", 5)): self.m[n]["tem"] = q
+        self.m["seerr"]["radarr"][0]["activeProfileId"] = 1; self.m["sonarr"]["itens"]["notification"].clear()  # escolhas da pessoa
+        r = self.roda("configura.py", args=["conta"]); self.assertEqual(r.returncode, 0, r.stderr); antes = r.stdout
+        self.assertEqual(json.loads(antes), {"filmes": 3, "séries": 2, "fontes de busca": 1, "downloads": 4, "contas": 2, "bibliotecas": 2, "pedidos": 5})
+        for m in self.m.values(): m["pedidos"].clear()
+        r = self.roda("configura.py", antes, ["confere"]); self.assertEqual(r.returncode, 0, r.stdout + r.stderr); self.assertIn("[ok] Nada sumiu", r.stdout)
+        self.assertEqual([p for m in self.m.values() for p in m["pedidos"] if p[0] != "GET" and not p[1].endswith("/test")], [])
+        self.assertEqual(self.roda("configura.py", args=["confere"]).returncode, 0)  # copia sem contagem
+        self.m["radarr"]["tem"] = 1; r = self.roda("configura.py", antes, ["confere"]); self.assertEqual(r.returncode, 1); self.assertIn("sumiu: filmes (3 antes, 1 agora)", r.stdout)
+        self.m["radarr"]["tem"] = 3; self.m["bazarr"]["versao"] = "unknown"; self.assertEqual(self.roda("configura.py", antes, ["confere"]).returncode, 1)
 
     def test_entrada_ruim(self):
         for u, s in ((U, "curta"), ("a", S), ("com espaco", S), (U, " " + S), ("", "")):

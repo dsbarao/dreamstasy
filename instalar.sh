@@ -4,6 +4,9 @@
 #   sudo bash instalar.sh --terminal   instala por aqui mesmo; pode rodar de novo com a mesma senha
 #   sudo bash instalar.sh --entrada    igual, lendo usuário e senha da entrada (duas linhas)
 #   sudo bash instalar.sh --senha      abre a página de trocar a senha (também aceita --terminal ou --entrada depois)
+#   sudo bash instalar.sh --atualizar  rode de dentro da pasta da versão nova; se algo falhar, volta sozinho à de antes
+#   sudo bash instalar.sh --copiar [pasta]      guarda logins e ajustes em um arquivo
+#   sudo bash instalar.sh --restaurar arquivo   volta a uma cópia, nesta máquina ou em outra
 #   sudo bash instalar.sh --conferir   só vê se a máquina serve
 #   sudo bash instalar.sh --remover    remove os programas; nunca apaga vídeos
 set -euo pipefail
@@ -16,7 +19,7 @@ jeito=${2:-}
 porta=7700
 para() { echo; echo "Parou: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || para "rode com sudo: sudo bash instalar.sh"
-case "$modo" in ""|--terminal|--entrada|--conferir|--senha|--remover) ;; *) para "opção desconhecida: $modo" ;; esac
+case "$modo" in ""|--terminal|--entrada|--conferir|--senha|--atualizar|--copiar|--restaurar|--voltar|--remover) ;; *) para "opção desconhecida: $modo" ;; esac
 meu_ip() { ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p'; }
 
 pede_senha() {
@@ -82,15 +85,94 @@ if [ -z "$modo$jeito" ] || [ "$modo$jeito" = --senha ]; then
   para "a página fechou antes de terminar. Rode de novo."
 fi
 
+registro=/var/log/dreamstasy-manutencao.log
+solto=""
+case "$modo" in
+  --atualizar|--copiar|--restaurar|--voltar) solto=sim ;;
+  --conferir|--remover) ;;
+  *) [ ! -f "$casa/atualizando" ] || bash "$0" --voltar || exit 1 ;; # uma atualização parou no meio: primeiro volta
+esac
+if [ -n "$solto" ] && [ -z "${DS_SOLTO:-}" ]; then
+  # Fora do terminal: fechá-lo não para no meio, e o segundo Ctrl+C não atrapalha a volta. Aqui só se vê o andamento.
+  ( umask 077; : > "$registro" )
+  exec 5<&0
+  DS_SOLTO=sim setsid bash "$0" "$@" <&5 >> "$registro" 2>&1 & filho=$!
+  exec 5<&-
+  trap 'trap "" INT TERM; echo; echo "Parando com segurança. Espere."; kill -TERM -- "-$filho" 2>/dev/null || true' INT TERM
+  tail -n +1 -s 0.3 -f --pid="$filho" "$registro" & mostra=$!
+  while kill -0 "$filho" 2>/dev/null; do wait "$filho" || true; done
+  c=0; wait "$filho" || c=$?
+  while kill -0 "$mostra" 2>/dev/null; do wait "$mostra" || true; done
+  exit "$c"
+fi
+
 if [ "$modo" != --conferir ]; then
   exec 9>/run/lock/dreamstasy.lock
   # fechar o terminal nem sempre para a instalação anterior: ela pode estar terminando sozinha
   flock -n 9 || { echo "   Esperando a instalação anterior terminar"; flock -w "${DS_ESPERA_TRAVA:-300}" 9 || para "outra instalação está em andamento."; }
 fi
+# ---- cópia, volta e prova ----
+copias=$casa/copias; marca=$casa/atualizando; desligado=""; copia=""
 dc() { docker compose --project-directory "$casa" --env-file "$casa/ajustes.env" -f "$casa/compose.yaml" "$@"; }
 
 # se a vez anterior foi interrompida, o configurador dela pode continuar vivo e atrapalhar este
 tira_sobra() { docker ps -aq --filter label=com.docker.compose.project=dreamstasy --filter label=com.docker.compose.service=configura | xargs -r docker rm -f >/dev/null; }
+
+nucleo() { dc --progress quiet --profile configura run --rm -T --no-deps ${DS_TENTATIVAS:+-e DS_TENTATIVAS} configura python /nucleo/configura.py "$@"; }
+livre_gb() { df -Pk "$casa" | awk 'NR==2 {print int($4/1048576)}'; }
+config_gb() { du -sk "$casa/config" | awk '{print int($1/1048576)+1}'; }
+
+desliga() {
+  desligado=sim
+  dc --profile configura down --remove-orphans >/dev/null 2>&1 || para "os programas não desligaram."
+}
+liga_tudo() { dc up -d --quiet-pull 2>"$casa/ultimo-erro.log" || return 1; rm -f "$casa/ultimo-erro.log"; }
+guarda() { # nome: com tudo desligado, junta logins, ajustes e a versão dos programas em um arquivo
+  install -d -m 700 "$copias"; rm -f "$copias"/*.parcial
+  copia=$copias/$1-$(date +%Y-%m-%d-%H%M%S).tar.gz
+  (umask 077; cd "$casa"; tar --warning=no-file-ignored -I 'gzip -1' --exclude='config/*/log' --exclude='config/*/logs' -cf "$copia.parcial" \
+    config compose.yaml nucleo pagina instalar.sh versao ajustes.env $(ls contagem instalado 2>/dev/null)) || para "a cópia não foi guardada. Nada foi alterado."
+  tar -tzf "$copia.parcial" >/dev/null || para "a cópia saiu com defeito. Nada foi alterado."
+  sync "$copia.parcial"; mv "$copia.parcial" "$copia"; sync "$copias"
+}
+poe_ajustes() { printf 'DS_UID=%s\nDS_GID=%s\nDS_DADOS=%s\nDS_TZ=%s\n' "$(id -u dreamstasy)" "$(id -g dreamstasy)" "$1" "${2:-Etc/UTC}" > "$casa/ajustes.env"; }
+volta() { # arquivo: pode ser interrompida e repetida, porque só lê da cópia
+  local t=$casa/voltando x d
+  rm -rf "$t"; mkdir -m 700 "$t"; tar -C "$t" -xzf "$1" || return 1
+  d=$(sed -n 's/^DS_DADOS=//p' "$casa/ajustes.env" 2>/dev/null || true); d=${d:-$(sed -n 's/^DS_DADOS=//p' "$t/ajustes.env")}; d=${novos_dados:-$d}
+  (cd / && docker compose -p dreamstasy down --remove-orphans) >/dev/null 2>&1 || return 1 # pelo nome: o arquivo pode ter ficado pela metade
+  for x in config nucleo pagina compose.yaml instalar.sh versao contagem instalado; do
+    rm -rf "${casa:?}/$x"; [ ! -e "$t/$x" ] || mv "$t/$x" "$casa/$x"
+  done
+  poe_ajustes "$d" "$(sed -n 's/^DS_TZ=//p' "$t/ajustes.env")"
+  chown -R dreamstasy:dreamstasy "$casa/config"; chmod 700 "$casa/config"; rm -rf "$t"; sync
+}
+prova() { local c; c=$(cat "$casa/contagem" 2>/dev/null || true); printf '%s' "$c" | nucleo confere; }
+desfaz() { # único caminho de volta: serve para falha, Ctrl+C e, na vez seguinte, queda de luz
+  echo; echo "Voltando ao que era antes. Não desligue a máquina."
+  volta "$(cat "$marca")" || { echo "Não consegui voltar sozinho. Rode de novo para tentar outra vez. A cópia está em $(cat "$marca")"; return 1; }
+  liga_tudo || { echo "Os arquivos voltaram, mas os programas não ligaram. Rode de novo para tentar outra vez."; return 1; }
+  rm -f "$marca"; desligado=""
+  if prova >/dev/null; then echo "Tudo voltou a funcionar como antes."
+  else echo "Os arquivos voltaram, mas um programa não respondeu. Confira com: sudo bash $casa/instalar.sh --atualizar"; return 1; fi
+}
+no_fim() {
+  local c=$?
+  set +e; trap '' INT TERM
+  if [ -n "$desligado" ]; then
+    if [ -f "$marca" ]; then desfaz; else liga_tudo; fi
+  fi
+  exit "$c"
+}
+sem_interrupcao() { trap '' HUP; trap 'exit 1' INT TERM; trap no_fim EXIT; }
+
+if [ -f "$marca" ]; then
+  case "$modo" in --conferir|--remover) ;; *)
+    echo "A última atualização parou no meio."; trap '' HUP INT TERM
+    desfaz || exit 1; trap - INT TERM; echo ;;
+  esac
+fi
+[ "$modo" != --voltar ] || exit 0
 
 if [ "$modo" = --senha ]; then
   if [ "$jeito" = --terminal ]; then [ -t 0 ] || para "abra em um terminal ou use --entrada."; pede_senha; else IFS= read -r senha || true; fi
@@ -110,58 +192,178 @@ if [ "$modo" = --remover ]; then
   # shellcheck disable=SC1091
   . "$casa/ajustes.env"
   dc --profile configura down --volumes --remove-orphans
-  r=""; [ ! -t 0 ] || read -rp "Apagar também os logins e ajustes? Digite apagar, ou Enter para guardar: " r
-  if [ "$r" = apagar ]; then rm -rf "${casa:?}"; userdel dreamstasy 2>/dev/null || true; fi
+  r=""; [ ! -t 0 ] || read -rp "Apagar também os logins, os ajustes e as cópias deles? Digite apagar, ou Enter para guardar: " r
+  if [ "$r" = apagar ]; then rm -rf "${casa:?}" "$registro"; userdel dreamstasy 2>/dev/null || true; fi
   echo "Removido. Seus vídeos continuam em $DS_DADOS."
+  exit 0
+fi
+
+confere_maquina() {
+  case "$(uname -m)" in x86_64|aarch64) ;; *) para "este processador não serve." ;; esac
+  [ "$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)" -ge 3500 ] || para "faltam 4 GB de memória."
+  case "$dados" in /*[!/]) ;; *) para "escolha uma pasta completa para os vídeos." ;; esac
+  case "$dados" in *[!A-Za-z0-9._/-]*) para "a pasta dos vídeos não pode ter espaço nem acento." ;; esac
+  antes=""
+  if [ -f "$casa/ajustes.env" ]; then
+    antes=$(sed -n 's/^DS_DADOS=//p' "$casa/ajustes.env")
+    [ -z "${DREAMSTASY_DADOS:-}" ] || [ "$dados" = "$antes" ] || para "os vídeos já estao em $antes."
+    dados=$antes
+  fi
+  mkdir -p "$casa"
+  [ "$(df -Pk "$casa" | awk 'NR==2 {print int($4/1048576)}')" -ge 10 ] || para "faltam 10 GB livres para os programas."
+  while read -r ip; do
+    case "$ip" in
+      10.*|192.168.*|169.254.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) ;;
+      100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*) ;;
+      *) para "esta máquina está aberta direto na internet; use uma em rede de casa." ;;
+    esac
+  done < <(ip -4 -o addr show scope global | awk '{split($4, a, "/"); print a[1]}')
+}
+confere_maquina_docker() {
+  falta_docker=""
+  if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
+    falta_docker=sim
+    # shellcheck disable=SC1091
+    . /etc/os-release
+    case "$ID" in debian|ubuntu) ;; *) para "instale o Docker e o Docker Compose e rode de novo." ;; esac
+  fi
+  if [ ! -f "$casa/compose.yaml" ] || [ -z "$(dc ps -q 2>/dev/null)" ]; then
+    for p in 8096 5055 7878 8989 9696 6767 8080 7777; do
+      [ -z "$(ss -Hltn "sport = :$p")" ] || para "a porta $p já está em uso por outro programa."
+    done
+  fi
+}
+poe_docker() {
+  if [ -n "$falta_docker" ]; then
+    echo "   Instalando o Docker pelo repositório oficial"
+    export DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1
+    apt-get -qq update >/dev/null && apt-get -qq install -y ca-certificates curl >/dev/null
+    install -d -m 755 /etc/apt/keyrings
+    curl -fsSL "https://download.docker.com/linux/$ID/gpg" -o /etc/apt/keyrings/docker.asc
+    chmod a+r /etc/apt/keyrings/docker.asc
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/$ID ${UBUNTU_CODENAME:-$VERSION_CODENAME} stable" > /etc/apt/sources.list.d/docker.list
+    apt-get -qq update >/dev/null
+    apt-get -qq install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin >/dev/null
+  fi
+  docker info >/dev/null 2>&1 || systemctl start docker || para "o Docker não ligou."
+}
+poe_usuario() { id dreamstasy >/dev/null 2>&1 || useradd --system --user-group --no-create-home --home-dir "$casa" --shell /usr/sbin/nologin dreamstasy; }
+poe_arquivos() {
+  [ "$aqui" != "$casa" ] || return 0
+  rm -rf "$casa/nucleo" "$casa/pagina"
+  install -d "$casa/nucleo" "$casa/pagina"
+  install -m 644 "$aqui"/nucleo/*.py "$casa/nucleo/"
+  install -m 644 "$aqui/pagina/pagina.py" "$aqui"/pagina/*.html "$casa/pagina/"
+  install -m 644 "$aqui/compose.yaml" "$aqui/versao" "$casa/"
+  install -m 755 "$aqui/instalar.sh" "$casa/"
+}
+poe_pastas() { # pasta dos vídeos
+  [ -d "$1" ] || install -d -o dreamstasy -g dreamstasy -m 2775 "$1"
+  for p in downloads biblioteca biblioteca/filmes biblioteca/series; do
+    [ -d "$1/$p" ] || install -d -o dreamstasy -g dreamstasy -m 2775 "$1/$p"
+  done
+}
+baixa_de() { # compose.yaml de onde vêm as versões
+  local n
+  for n in 1 2 3; do
+    ! docker compose --project-directory "$casa" --env-file "$2" -f "$1" --profile configura pull --quiet --policy missing 2>"$casa/ultimo-erro.log" || { rm -f "$casa/ultimo-erro.log"; return 0; }
+    [ "$n" -lt 3 ] || para "o download não terminou. Nada foi alterado; rode de novo para continuar. Detalhes em $casa/ultimo-erro.log"
+    sleep 5
+  done
+}
+imagens() { sed -n 's/^ *image: *//p' | sort -u; }
+
+if [ "$modo" = --copiar ]; then
+  [ -f "$casa/instalado" ] || para "instale primeiro."
+  [ -z "$jeito" ] || [ -d "$jeito" ] || para "a pasta $jeito não existe."
+  [ "$(livre_gb)" -gt "$(config_gb)" ] || para "falta espaço no disco para a cópia."
+  echo "Guardando uma cópia. Os programas param por alguns segundos."
+  nucleo conta > "$casa/contagem.novo" 2>/dev/null || para "um programa não está respondendo. Tente de novo daqui a pouco."
+  mv "$casa/contagem.novo" "$casa/contagem"
+  sem_interrupcao; desliga; guarda copia
+  liga_tudo || para "a cópia foi guardada, mas os programas não ligaram. Detalhes em $casa/ultimo-erro.log"
+  desligado=""; trap - EXIT
+  if [ -n "$jeito" ]; then
+    install -m 600 ${SUDO_USER:+-o "$SUDO_USER"} "$copia" "$jeito/" 2>/dev/null || install -m 600 "$copia" "$jeito/" || para "a cópia está em $copia, mas não coube em $jeito."
+    copia=$jeito/$(basename "$copia")
+  fi
+  echo "Pronto: $copia ($(du -h "$copia" | cut -f1))"
+  echo "Tem logins, ajustes e chaves, mas não os vídeos. Guarde em lugar seguro, de preferência em outro disco."
+  exit 0
+fi
+
+if [ "$modo" = --restaurar ]; then
+  [ -f "$jeito" ] || para "diga qual é o arquivo da cópia: sudo bash instalar.sh --restaurar arquivo.tar.gz"
+  arq=$(readlink -f "$jeito")
+  echo "1/4 Conferindo a cópia e a máquina"
+  lista=$(tar -tzf "$arq" 2>/dev/null) || para "este arquivo não é uma cópia ou está com defeito."
+  ! grep -qvE '^(config|nucleo|pagina)/|^(compose\.yaml|instalar\.sh|versao|ajustes\.env|contagem|instalado)$' <<<"$lista" || para "este arquivo não é uma cópia do Dreamstasy."
+  for x in compose.yaml ajustes.env versao nucleo/configura.py config/seerr/settings.json; do grep -qxF "$x" <<<"$lista" || para "esta cópia está incompleta."; done
+  novos_dados=$(tar -xOzf "$arq" ajustes.env | sed -n 's/^DS_DADOS=//p'); [ ! -f "$casa/ajustes.env" ] || novos_dados=$(sed -n 's/^DS_DADOS=//p' "$casa/ajustes.env")
+  dados=${DREAMSTASY_DADOS:-$novos_dados}; DREAMSTASY_DADOS=$dados
+  confere_maquina; confere_maquina_docker; novos_dados=$dados
+  poe_docker; poe_usuario; poe_pastas "$dados"
+  echo "2/4 Baixando os programas da versão da cópia ($(tar -xOzf "$arq" versao))"
+  d=$(mktemp -d); tar -C "$d" -xzf "$arq" compose.yaml ajustes.env; baixa_de "$d/compose.yaml" "$d/ajustes.env"; rm -rf "$d"
+  sem_interrupcao
+  if [ -f "$casa/instalado" ]; then
+    echo "3/4 Guardando o que há agora"
+    [ "$(livre_gb)" -gt "$((2 * $(config_gb)))" ] || para "falta espaço no disco."
+    { nucleo conta > "$casa/contagem.novo" 2>/dev/null && mv "$casa/contagem.novo" "$casa/contagem"; } || rm -f "$casa/contagem.novo" "$casa/contagem"
+    desliga; guarda antes-de-restaurar; echo "$copia" > "$marca"
+  else
+    echo "3/4 Máquina nova: não há nada para guardar"
+  fi
+  echo "4/4 Restaurando e testando"
+  volta "$arq" || para "a cópia não pôde ser aberta."
+  liga_tudo || para "os programas não ligaram. Detalhes em $casa/ultimo-erro.log"
+  prova || para "a cópia foi restaurada, mas o teste falhou."
+  rm -f "$marca"; desligado=""; trap - EXIT
+  echo; echo "Restaurado. O usuário e a senha são os da cópia."
+  echo "Página inicial: http://$(meu_ip):7777"
+  exit 0
+fi
+
+if [ "$modo" = --atualizar ]; then
+  [ -f "$casa/instalado" ] || para "não há instalação completa para atualizar."
+  [ "$aqui" != "$casa" ] || para "baixe a versão nova e rode este comando de dentro da pasta dela."
+  de=$(cat "$casa/versao"); para_a=$(cat "$aqui/versao")
+  [ "$(printf '%s\n%s\n' "$de" "$para_a" | sort -V | tail -1)" = "$para_a" ] || para "esta pasta tem a versão $para_a, mais antiga que a instalada ($de)."
+  if cmp -s "$aqui/compose.yaml" "$casa/compose.yaml" && [ "$de" = "$para_a" ] && diff -rq -x __pycache__ "$aqui/nucleo" "$casa/nucleo" >/dev/null && diff -rq -x __pycache__ "$aqui/pagina" "$casa/pagina" >/dev/null && cmp -s "$aqui/instalar.sh" "$casa/instalar.sh"; then
+    echo "Você já está na versão mais nova ($de)."; liga_tudo && prova || para "um programa não está respondendo."
+    exit 0
+  fi
+  echo "Atualizando da versão $de para a $para_a"; echo
+  echo "1/4 Conferindo os programas"
+  [ "$(livre_gb)" -ge "$((2 * $(config_gb) + 6))" ] || para "falta espaço: são precisos $((2 * $(config_gb) + 6)) GB livres no disco dos programas."
+  liga_tudo || para "os programas não ligaram. Nada foi alterado."
+  nucleo confere </dev/null || para "conserte isto antes de atualizar. Nada foi alterado."
+  echo "2/4 Baixando a versão nova; os programas continuam ligados"
+  baixa_de "$aqui/compose.yaml" "$casa/ajustes.env"
+  # contado por ultimo, para incluir o que chegou durante o download
+  nucleo conta > "$casa/contagem.novo" 2>/dev/null && mv "$casa/contagem.novo" "$casa/contagem" || para "um programa não respondeu. Nada foi alterado."
+  sem_interrupcao
+  echo "3/4 Guardando uma cópia"
+  desliga; guarda antes-de-atualizar; echo "$copia" > "$marca"; sync "$marca"
+  echo "4/4 Ligando a versão nova e testando tudo (até 10 minutos)"
+  velhas=$(imagens < "$casa/compose.yaml")
+  poe_arquivos
+  liga_tudo || para "a versão nova não ligou."
+  prova || para "a versão nova não passou no teste."
+  echo "$para_a" > "$casa/instalado"; rm -f "$marca"; desligado=""; trap - EXIT
+  # guarda as 3 ultimas copias automaticas; as que a pessoa fez ficam todas
+  ls -1t "$copias"/antes-de-*.tar.gz | tail -n +4 | xargs -r rm -f
+  comm -23 <(echo "$velhas") <(imagens < "$casa/compose.yaml") | sed 's/:[^@/]*@/@/' | xargs -r docker image rm >/dev/null 2>&1 || true
+  echo; echo "Atualizado para a versão $para_a. O usuário e a senha continuam os mesmos."
   exit 0
 fi
 
 echo "Dreamstasy"; echo
 echo "1/5 Conferindo a máquina"
-case "$(uname -m)" in x86_64|aarch64) ;; *) para "este processador não serve." ;; esac
-[ "$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)" -ge 3500 ] || para "faltam 4 GB de memória."
-case "$dados" in /*[!/]) ;; *) para "escolha uma pasta completa para os vídeos." ;; esac
-case "$dados" in *[!A-Za-z0-9._/-]*) para "a pasta dos vídeos não pode ter espaço nem acento." ;; esac
-antes=""
-if [ -f "$casa/ajustes.env" ]; then
-  antes=$(sed -n 's/^DS_DADOS=//p' "$casa/ajustes.env")
-  [ -z "${DREAMSTASY_DADOS:-}" ] || [ "$dados" = "$antes" ] || para "os vídeos já estao em $antes."
-  dados=$antes
-fi
-mkdir -p "$casa"
-[ "$(df -Pk "$casa" | awk 'NR==2 {print int($4/1048576)}')" -ge 10 ] || para "faltam 10 GB livres para os programas."
-while read -r ip; do
-  case "$ip" in
-    10.*|192.168.*|169.254.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) ;;
-    100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*) ;;
-    *) para "esta máquina está aberta direto na internet; use uma em rede de casa." ;;
-  esac
-done < <(ip -4 -o addr show scope global | awk '{split($4, a, "/"); print a[1]}')
-falta_docker=""
-if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
-  falta_docker=sim
-  # shellcheck disable=SC1091
-  . /etc/os-release
-  case "$ID" in debian|ubuntu) ;; *) para "instale o Docker e o Docker Compose e rode de novo." ;; esac
-fi
-if [ ! -f "$casa/compose.yaml" ] || [ -z "$(dc ps -q 2>/dev/null)" ]; then
-  for p in 8096 5055 7878 8989 9696 6767 8080 7777; do
-    [ -z "$(ss -Hltn "sport = :$p")" ] || para "a porta $p já está em uso por outro programa."
-  done
-fi
+confere_maquina; confere_maquina_docker
+[ ! -f "$casa/instalado" ] || cmp -s "$aqui/compose.yaml" "$casa/compose.yaml" || para "já existe uma instalação de outra versão. Use: sudo bash instalar.sh --atualizar"
 [ "$modo" != --conferir ] || exit 0
-if [ -n "$falta_docker" ]; then
-  echo "   Instalando o Docker pelo repositório oficial"
-  export DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1
-  apt-get -qq update >/dev/null && apt-get -qq install -y ca-certificates curl >/dev/null
-  install -d -m 755 /etc/apt/keyrings
-  curl -fsSL "https://download.docker.com/linux/$ID/gpg" -o /etc/apt/keyrings/docker.asc
-  chmod a+r /etc/apt/keyrings/docker.asc
-  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/$ID ${UBUNTU_CODENAME:-$VERSION_CODENAME} stable" > /etc/apt/sources.list.d/docker.list
-  apt-get -qq update >/dev/null
-  apt-get -qq install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin >/dev/null
-fi
-docker info >/dev/null 2>&1 || systemctl start docker || para "o Docker não ligou."
+poe_docker
 
 echo "2/5 Seu usuário e sua senha"
 echo "   Aviso: ao baixar por torrent, você também envia o arquivo a outras"
@@ -177,24 +379,13 @@ fi
 [ "${#senha}" -ge 10 ] || para "a senha precisa de 10 ou mais caracteres."
 
 echo "3/5 Preparando"
-id dreamstasy >/dev/null 2>&1 || useradd --system --user-group --no-create-home --home-dir "$casa" --shell /usr/sbin/nologin dreamstasy
+poe_usuario
 fuso=$(readlink -f /etc/localtime | sed -n 's#.*/zoneinfo/##p')
-if [ "$aqui" != "$casa" ]; then
-  rm -rf "$casa/nucleo" "$casa/pagina"
-  install -d "$casa/nucleo"
-  install -m 644 "$aqui"/nucleo/*.py "$casa/nucleo/"
-  install -d "$casa/pagina"
-  install -m 644 "$aqui/pagina/pagina.py" "$aqui"/pagina/*.html "$casa/pagina/"
-  install -m 644 "$aqui/compose.yaml" "$casa/"
-  install -m 755 "$aqui/instalar.sh" "$casa/"
-fi
-printf 'DS_UID=%s\nDS_GID=%s\nDS_DADOS=%s\nDS_TZ=%s\n' "$(id -u dreamstasy)" "$(id -g dreamstasy)" "$dados" "${fuso:-Etc/UTC}" > "$casa/ajustes.env"
+poe_arquivos
+poe_ajustes "$dados" "$fuso"
 install -d -o dreamstasy -g dreamstasy -m 700 "$casa/config"
 for p in jellyfin seerr radarr sonarr prowlarr bazarr qbittorrent; do install -d -o dreamstasy -g dreamstasy -m 700 "$casa/config/$p"; done
-[ -d "$dados" ] || install -d -o dreamstasy -g dreamstasy -m 2775 "$dados"
-for p in downloads biblioteca biblioteca/filmes biblioteca/series; do
-  [ -d "$dados/$p" ] || install -d -o dreamstasy -g dreamstasy -m 2775 "$dados/$p"
-done
+poe_pastas "$dados"
 
 echo "4/5 Baixando e ligando os programas (cerca de 1,5 GB na primeira vez)"
 baixa() { # programa, nome
@@ -221,6 +412,7 @@ if ! printf '%s\n%s\n' "$usuario" "$senha" | dc --progress quiet --profile confi
   para "o que deu certo ficou guardado. Rode de novo com o mesmo usuário e senha."
 fi
 unset senha
+cp "$casa/versao" "$casa/instalado"
 eu=$(meu_ip)
 echo
 echo "Pronto! O mesmo usuário e senha valem em todos:"

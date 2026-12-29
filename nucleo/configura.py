@@ -19,6 +19,7 @@ PASTA = {"radarr": "/dados/biblioteca/filmes", "sonarr": "/dados/biblioteca/seri
 BIBLIOTECAS = (("Filmes", "movies", PASTA["radarr"]), ("S\u00e9ries", "tvshows", PASTA["sonarr"]))
 PERFIL = "HD - 720p/1080p"
 JELLYFIN, NAO_CONFIGURADO = 2, 4  # tipos de servidor na Seerr
+SO_PROVA = False  # na conferencia, as ligacoes sao testadas mas nunca criadas nem alteradas
 ESPERA = float(os.environ.get("DS_ESPERA", "3"))
 TENTATIVAS = int(os.environ.get("DS_TENTATIVAS", "100"))
 
@@ -145,12 +146,16 @@ def login_jellyfin(u, s):
     return d["AccessToken"]
 
 
+def chave_da_seerr():
+    with open(os.path.join(prepara.CONFIG, "seerr/settings.json"), encoding="utf-8") as f:
+        return json.load(f)["jellyfin"]["apiKey"]
+
+
 def troca_jellyfin(u, s):
     """Com a chave que a Seerr guarda, nao e preciso saber a senha antiga. Os outros aparelhos sao desconectados."""
     if prova_jellyfin(u, s):
         return
-    with open(os.path.join(prepara.CONFIG, "seerr/settings.json"), encoding="utf-8") as f:
-        chave = json.load(f)["jellyfin"]["apiKey"]
+    chave = chave_da_seerr()
     conta = next((x["Id"] for x in certo(jelly("/Users", token=chave)) if x["Name"].lower() == u.lower()), None)
     if not conta:
         raise Falha("a conta da instalação não existe mais no Jellyfin")
@@ -272,6 +277,8 @@ def liga(dono, onde, tipo, nome, valores, extra=None):
     """Cria ou corrige uma ligacao, sempre depois de o proprio programa testa-la."""
     atuais = arr(dono, onde)
     ja = next((x for x in atuais if x["name"] == nome and x["implementation"] == tipo), None)
+    if SO_PROVA and not ja:
+        return
     item = ja or next((x for x in arr(dono, onde + "/schema") if x["implementation"] == tipo), None)
     if not item:
         raise Falha(f"o {NOME[dono]} não conhece {tipo}")
@@ -283,6 +290,8 @@ def liga(dono, onde, tipo, nome, valores, extra=None):
             c["value"] = valores[c["name"]]
     item.update({"name": nome}, **(extra or {}))
     arr(dono, onde + "/test", "POST", item)
+    if SO_PROVA:
+        return
     arr(dono, f"{onde}/{ja['id']}" if ja else onde, "PUT" if ja else "POST", item)
 
 
@@ -350,8 +359,8 @@ def bazarr_idiomas():
     g = [("languages-enabled", "pb"), ("languages-enabled", "en"), ("languages-profiles", json.dumps(perfil))]
     for t in ("serie", "movie"):
         g += [(f"settings-general-{t}_default_enabled", "true"), (f"settings-general-{t}_default_profile", "1")]
-    # os quatro funcionam sem conta; os dois ultimos sao de anime
-    g += [("settings-general-enabled_providers", p) for p in ("subvault", "tvsubtitles", "animetosho_net", "tsukihime")]
+    # os cinco funcionam sem conta: dois de series, dois de anime e um de filmes (este quase so em ingles)
+    g += [("settings-general-enabled_providers", p) for p in ("subvault", "tvsubtitles", "animetosho_net", "tsukihime", "subtitlecat")]
     baz("system/settings", g)
     if not baz("system/languages/profiles"):
         raise Falha("os idiomas não foram guardados")
@@ -376,6 +385,8 @@ def seerr_arr(nome):
     r = seerr(f"/settings/{nome}/test", "POST", item)
     if not any(p["path"].rstrip("/") == PASTA[nome] for p in r["rootFolders"]):
         raise Falha(f"a pasta do {NOME[nome]} não apareceu")
+    if SO_PROVA:
+        return
     ja = next((x for x in seerr(f"/settings/{nome}") if x["hostname"] == nome), None)
     if ja:  # so a ligacao; perfil e outras escolhas da pessoa ficam
         seerr(f"/settings/{nome}/{ja['id']}", "PUT", {k: v for k, v in (ja | item).items() if k != "id"})  # ela recusa receber o proprio id
@@ -457,6 +468,39 @@ def troca_senha():
     print("Senha trocada em todos.")
 
 
+def conta():
+    """Quanto ha em cada programa: a copia leva estes numeros, e a conferencia compara."""
+    ch = chave_da_seerr()
+    return {"filmes": len(arr("radarr", "/movie")), "séries": len(arr("sonarr", "/series")), "fontes de busca": len(arr("prowlarr", "/indexer")),
+            "downloads": len(certo(pede(BASES["qbittorrent"] + "/api/v2/torrents/info", cab={"Authorization": "Bearer " + (prepara.le_chave("qbittorrent") or "")}))),
+            "contas": len(certo(jelly("/Users", token=ch))), "bibliotecas": len(certo(jelly("/Library/VirtualFolders", token=ch))),
+            "pedidos": seerr("/request?take=1")["pageInfo"]["results"]}
+
+
+def nada_sumiu(antes):
+    agora = conta()
+    if some := [f"{n} ({v} antes, {agora[n]} agora)" for n, v in antes.items() if agora[n] < v]:
+        raise Falha("sumiu: " + ", ".join(some))
+
+
+def confere():
+    """Depois de atualizar ou restaurar: prova tudo so com as chaves, sem senha e sem alterar nada."""
+    global SO_PROVA
+    SO_PROVA = True
+    antes = sys.stdin.read().strip()
+    etapa("Programas ligados", espera_todos, 1)
+    ch = etapa("Seerr guarda a chave do Jellyfin", chave_da_seerr)
+    for n in PASTA:
+        etapa(f"{NOME[n]} fala com o qBittorrent", lambda: arr_qbit(n), 10)
+        etapa(f"{NOME[n]} avisa o Jellyfin", lambda: arr_jellyfin(n, ch), 10)
+        etapa(f"Prowlarr fala com o {NOME[n]}", lambda: prowlarr_arr(n), 10)
+        etapa(f"Bazarr fala com o {NOME[n]}", lambda: bazarr_arr(n), 10)
+        etapa(f"Seerr fala com o {NOME[n]}", lambda: seerr_arr(n), 10)
+    if antes:
+        etapa("Nada sumiu", lambda: nada_sumiu(json.loads(antes)), 20)
+    print("Tudo ligado e testado.")
+
+
 def falta_instalar():
     raise Falha("termine a instalação antes de trocar a senha")
 
@@ -500,4 +544,14 @@ def main():
 
 
 if __name__ == "__main__":
-    troca_senha() if sys.argv[1:] == ["senha"] else main()
+    if sys.argv[1:] == ["senha"]:
+        troca_senha()
+    elif sys.argv[1:] == ["confere"]:
+        confere()
+    elif sys.argv[1:] == ["conta"]:
+        try:
+            print(json.dumps(conta(), ensure_ascii=False))
+        except (Falha, KeyError, TypeError, ValueError, OSError):
+            sys.exit("um programa não respondeu")
+    else:
+        main()

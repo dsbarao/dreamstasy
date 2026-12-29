@@ -44,6 +44,30 @@ sudo bash /opt/dreamstasy/instalar.sh --senha
 
 Abre a mesma página e troca nos 7 programas de uma vez. Não é preciso saber a senha antiga. TVs e celulares vão pedir a nova no Jellyfin. Se algo parar no meio, repita com a mesma senha nova.
 
+## Atualizar
+
+Baixe a versão nova e, de dentro da pasta dela:
+
+```bash
+sudo bash instalar.sh --atualizar
+```
+
+Ele guarda uma cópia, liga a versão nova e testa tudo. **Se algo falhar, volta sozinho à versão de antes.** Se a luz cair no meio, rode de novo: ele primeiro volta, depois continua.
+
+## Cópia de segurança
+
+```bash
+sudo bash /opt/dreamstasy/instalar.sh --copiar /pasta/de/destino
+```
+
+Guarda logins, ajustes e pedidos em um arquivo, sem os vídeos. O arquivo contém as chaves dos programas: guarde em lugar seguro. Para voltar a ele, nesta máquina ou em outra:
+
+```bash
+sudo bash instalar.sh --restaurar arquivo.tar.gz
+```
+
+Os vídeos precisam ser levados à parte, para a mesma pasta.
+
 ## Remover
 
 ```bash
@@ -58,6 +82,7 @@ Os vídeos nunca são apagados.
 - A página de instalação roda sem poder de administrador, só aceita quem tem o código do endereço e fecha sozinha no fim. A senha passa pela sua rede sem criptografia, como no uso normal desses programas: instale em uma rede de confiança.
 - A página inicial lê as chaves de quatro programas na própria máquina e não as mostra. Ela não consegue alterar os arquivos deles.
 - O instalador não abre portas no roteador e não envia dados sobre você.
+- Legendas vêm de sites que não pedem conta. Para séries há português; para filmes, quase só inglês. Para ter mais, adicione no Bazarr um site com a sua conta.
 - Nenhuma fonte de busca vem pronta. Adicione só as que você tem direito de usar.
 - Ao baixar por torrent, você também envia o arquivo a outras pessoas e responde pelo que compartilha.
 
