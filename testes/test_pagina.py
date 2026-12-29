@@ -5,10 +5,10 @@ COD, U, S = "ABCD2345", "pessoa", 'Senha de "teste" $1 ção'
 
 
 class Pagina(unittest.TestCase):
-    def setUp(self):
+    def setUp(self, *args):
         with socket.socket() as x:
             x.bind(("127.0.0.1", 0)); self.porta = x.getsockname()[1]
-        self.p = subprocess.Popen([sys.executable, "-B", RAIZ + "/pagina/pagina.py", str(self.porta)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        self.p = subprocess.Popen([sys.executable, "-B", RAIZ + "/pagina/pagina.py", str(self.porta), *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                   text=True, bufsize=1, env=os.environ | {"DS_ESCUTA": "127.0.0.1", "DS_ESPERA_FINAL": "0"})
         self.p.stdin.write(COD + "\n"); self.assertEqual(self.p.stdout.readline(), "pronta\n")
 
@@ -59,6 +59,14 @@ class Pagina(unittest.TestCase):
         self.assertEqual(self.pede("/instalar", {"usuario": U, "senha": S}, cab={"Content-Type": "text/plain"})[0], 400)
         for c in ("/../nucleo/configura.py", "/pagina.py", "/index.html"): self.assertEqual(self.pede(c)[0], 404)
         self.assertEqual(self.pede("/situacao")[1]["fase"], "formulario")
+
+    def test_modo_senha_entrega_so_a_senha(self):
+        self.tearDown(); self.setUp("--senha")
+        self.assertEqual(self.pede("/situacao")[1]["modo"], "senha")
+        self.assertEqual(self.pede("/instalar", {"usuario": "", "senha": "curta"})[0], 400)
+        self.assertEqual(self.pede("/instalar", {"usuario": "x\ny", "senha": S})[0], 200); self.assertEqual(self.p.stdout.readline(), S + "\n")
+        e = self.diz("2/2 Trocando a senha", "  [ok] Radarr: senha certa entra, errada não", "fim 0")
+        self.assertEqual((e["fase"], e["etapa"], e["programas"]), ("pronto", "2", {"Radarr": "login pronto"}))
 
     def test_pagina_fechada_para_fora(self):
         cod, html, r = self.pede("/", cod=None)

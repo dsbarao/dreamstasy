@@ -9,6 +9,7 @@ import prepara
 U, S = "pessoa", "senha bem 'longa' \"e\" $HOME ção"
 CHAVE_JF = "f" * 8 + "0" * 24
 CHAVE_SEERR = "S3err" * 8
+CHAVE_JF_SEERR = "e" * 32
 ARR = ("radarr", "sonarr", "prowlarr", "qbittorrent", "bazarr")
 
 
@@ -53,6 +54,11 @@ class Simulado(http.server.BaseHTTPRequestHandler):
                 m["conta"] = (self.d["Name"], self.d["Password"])
             if c == "/Startup/Complete": m["pronto"] = True
             return self.fala(204)
+        if f'Token="{CHAVE_JF_SEERR}"' in cab:
+            if k == ("GET", "/Users"): return self.fala(200, [{"Name": "outra", "Id": "o1"}, {"Name": m["conta"][0], "Id": "u1"}])
+            if k == ("POST", "/Users/Password") and self.q["userId"] == "u1":
+                m["conta"] = (m["conta"][0], self.d["NewPw"]); m["passe"].clear(); return self.fala(204)
+            return self.fala(403)
         if not dentro: return self.fala(401)
         if k == ("GET", "/Library/VirtualFolders"): return self.fala(200, m["bib"])
         if k == ("POST", "/Library/VirtualFolders"): m["bib"].append({"Name": self.q["name"], "Locations": [self.q["paths"]]}); return self.fala(204)
@@ -67,7 +73,7 @@ class Simulado(http.server.BaseHTTPRequestHandler):
             return self.fala(302, Location="/login?returnUrl=&loginFailed=true")
         if self.headers.get("X-Api-Key") != prepara.le_chave(m["nome"], m["config"]): return self.fala(401)
         c = re.sub(r"^/api/v\d", "", self.c)
-        if c == "/config/host": return self.fala(200, {"id": 1, "username": "", "password": "", "apiKey": "x"})
+        if c == "/config/host": return self.fala(200, {"id": 1, "username": (m["conta"] or [""])[0], "password": "", "apiKey": "x"})
         if c == "/config/host/1":
             if self.d["password"] != self.d["passwordConfirmation"]: return self.fala(400)
             m["conta"] = (self.d["username"], self.d["password"]); return self.fala(202, self.d)
@@ -140,8 +146,8 @@ class Nucleo(unittest.TestCase):
         self.env = os.environ | {"DS_CONFIG": self.config, "DS_DADOS": self.dados, "DS_ESPERA": "0.01", "DS_TENTATIVAS": "3"}
         self.assertEqual(self.roda("prepara.py").returncode, 0)
         k = {n: prepara.le_chave(n, self.config) for n in ARR}
-        prepara.grava_novo(self.config + "/seerr/settings.json", json.dumps({"clientId": "x", "main": {"apiKey": CHAVE_SEERR}}, indent=1))
-        self.segredos = [*k.values(), CHAVE_JF, CHAVE_SEERR, S]
+        prepara.grava_novo(self.config + "/seerr/settings.json", json.dumps({"clientId": "x", "main": {"apiKey": CHAVE_SEERR}, "jellyfin": {"apiKey": CHAVE_JF_SEERR}}, indent=1))
+        self.segredos = [*k.values(), CHAVE_JF, CHAVE_SEERR, CHAVE_JF_SEERR, S]
         base = {"pedidos": [], "conta": None, "config": self.config}
         host = ("host", "port", "apiKey")
         self.m = {
@@ -165,8 +171,8 @@ class Nucleo(unittest.TestCase):
             self.addCleanup(s.server_close); self.addCleanup(s.shutdown)
             self.env[f"DS_URL_{n.upper()}"] = f"http://127.0.0.1:{s.server_port}"
 
-    def roda(self, arq, entrada=""):
-        r = subprocess.run([sys.executable, os.path.join(RAIZ, "nucleo", arq)], input=entrada, env=self.env, capture_output=True, text=True, timeout=30)
+    def roda(self, arq, entrada="", args=()):
+        r = subprocess.run([sys.executable, os.path.join(RAIZ, "nucleo", arq), *args], input=entrada, env=self.env, capture_output=True, text=True, timeout=30)
         for x in getattr(self, "segredos", []): self.assertNotIn(x, r.stdout + r.stderr)
         self.assertNotIn("Traceback", r.stderr)
         return r
@@ -235,6 +241,29 @@ class Nucleo(unittest.TestCase):
     def test_bazarr_travado_por_senhas_erradas(self):
         self.configura(); self.m["bazarr"]["erros"] = 9
         r = self.configura(); self.assertEqual(r.returncode, 0, r.stdout)
+
+    def troca(self, s): return self.roda("configura.py", s + "\n", ["senha"])
+
+    def contas(self): return {self.m[n]["conta"] for n in self.m if n != "seerr"}
+
+    def test_troca_senha(self):
+        nova = 'Outra "senha" $2 é'
+        self.assertEqual(self.troca(nova).returncode, 1)  # antes de instalar
+        self.configura(); antes = [self.m[n]["itens"] for n in ("radarr", "sonarr", "prowlarr")]; antes = json.dumps(antes)
+        r = self.troca(nova); self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.contas(), {(U, nova)}); self.assertEqual(r.stdout.count("senha certa entra"), 7)
+        for x in (*self.segredos, nova): self.assertNotIn(x, r.stdout + r.stderr)
+        self.assertEqual(antes, json.dumps([self.m[n]["itens"] for n in ("radarr", "sonarr", "prowlarr")]))
+        self.assertEqual(self.configura(s=nova).returncode, 0); self.assertEqual(self.configura().returncode, 1)
+        self.assertEqual(self.troca("curta").returncode, 1); self.assertEqual(self.contas(), {(U, nova)})
+
+    def test_troca_interrompida_se_completa(self):
+        self.configura()
+        for n, fim in (("jellyfin", "/Users/Password"), ("sonarr", "/config/host/1"), ("qbittorrent", "/setPreferences"), ("bazarr", "/system/settings")):
+            with self.subTest(n):
+                nova = f"nova senha do {n}"; self.m[n]["cai"] = [fim, 3]
+                self.assertEqual(self.troca(nova).returncode, 1); self.m[n]["cai"] = None
+                r = self.troca(nova); self.assertEqual(r.returncode, 0, r.stdout); self.assertEqual(self.contas(), {(U, nova)})
 
     def test_escolhas_da_pessoa_ficam(self):
         self.configura(); self.m["seerr"]["radarr"][0]["activeProfileId"] = 1; self.m["bazarr"]["perfis"][0]["name"] = "Meu"

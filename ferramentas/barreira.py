@@ -17,7 +17,7 @@ IP = re.compile(r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.]*\d)")
 IP_OK = [ipaddress.ip_network(r) for r in ("0.0.0.0/32", "127.0.0.0/8", "192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24",
                                            "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "169.254.0.0/16")]
 REGRAS = [
-    ("pasta pessoal", re.compile(r"(?!/Users/AuthenticateByName\b)(?:/(?:home|Users)/|[A-Z]:\\+Users\\+)[A-Za-z0-9]")),
+    ("pasta pessoal", re.compile(r"(?!/Users/(?:AuthenticateByName|Password)(?![\w/.-]))(?:/(?:home|Users)/|[A-Z]:\\+Users\\+)[A-Za-z0-9]")),
     ("chave do qBittorrent", re.compile(r"qbt_[A-Za-z0-9]{28}")),
     ("chave", re.compile(r"(?<!sha256:)(?<![0-9A-Za-z])[0-9a-f]{32,}(?![0-9A-Za-z])")),
     ("chave privada", re.compile(r"-----BEGIN [A-Z ]*PRIVATE" + " KEY-----")),

@@ -1,7 +1,7 @@
 """Pagina de instalacao. Roda sem poder de administrador e so sabe fazer uma coisa: entregar usuario e senha ao instalador.
 
 Entrada: a 1a linha e o codigo de uso unico; depois, o que o instalador escreve; "fim 0" ou "fim 1" encerra cada tentativa.
-Saida: "pronta" ao abrir; depois, duas linhas (usuario e senha) a cada pedido de instalacao."""
+Saida: "pronta" ao abrir; depois, duas linhas (usuario e senha) a cada pedido. No modo --senha, so a senha nova."""
 import base64, hashlib, hmac, json, os, re, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -12,7 +12,8 @@ from configura import NOME, confere_entrada  # noqa: E402
 ESPERA_FINAL = float(os.environ.get("DS_ESPERA_FINAL", "30"))
 trava = threading.Lock()
 visto = threading.Event()
-estado = {"fase": "formulario", "etapa": "", "avanco": 0, "agora": "", "programas": {}, "erro": "", "endereco": ""}
+modo = "senha" if sys.argv[2:] == ["--senha"] else "instalar"
+estado = {"modo": modo, "fase": "formulario", "etapa": "", "avanco": 0, "agora": "", "programas": {}, "erro": "", "endereco": ""}
 codigo = ""
 
 
@@ -25,8 +26,8 @@ def le_linha(t):
     if m := re.fullmatch(r"fim (\d+)", t):
         estado["fase"] = "pronto" if m[1] == "0" else "erro"
         if m[1] != "0" and not estado["erro"]:
-            estado["erro"] = "A instalação parou sem dizer o motivo. Veja o terminal."
-    elif m := re.fullmatch(r"([1-5])/5 (.+)", t):
+            estado["erro"] = "Parou sem dizer o motivo. Veja o terminal."
+    elif m := re.fullmatch(r"([1-5])/[25] (.+)", t):
         estado["etapa"], estado["agora"] = m[1], m[2]
         estado["avanco"] += 1
     elif m := re.fullmatch(r"   (Instalando o Docker .+)", t):
@@ -105,7 +106,7 @@ class Pagina(BaseHTTPRequestHandler):
             if not 0 < n <= 4096 or self.headers.get("Content-Type") != "application/json":
                 raise ValueError
             d = json.loads(self.rfile.read(n))
-            u, s = d["usuario"], d["senha"]
+            u, s = d["usuario"] if modo == "instalar" else "pessoa", d["senha"]
             if not isinstance(u, str) or not isinstance(s, str):
                 raise ValueError
         except (ValueError, KeyError, TypeError):
@@ -114,9 +115,9 @@ class Pagina(BaseHTTPRequestHandler):
             return self.fala(400, {"erro": erro})
         with trava:
             if estado["fase"] not in ("formulario", "erro"):
-                return self.fala(409, {"erro": "A instalação já começou."})
+                return self.fala(409, {"erro": "Já começou."})
             recomeca("instalando")
-            print(u, s, sep="\n", flush=True)
+            print(*([u, s] if modo == "instalar" else [s]), sep="\n", flush=True)
         self.fala(200, {})
 
 

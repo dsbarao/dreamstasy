@@ -2,7 +2,7 @@
 
 Um servidor de filmes e séries que se instala sozinho: você escolhe **um usuário e uma senha**, e os programas já ficam ligados um no outro.
 
-> **Em construção.** A instalação pela página já foi provada em um Debian 13 limpo. Faltam trocar a senha pela página e testar em outros sistemas.
+> **Em construção.** A instalação pela página já foi provada em um Debian 13 limpo. Falta testar em outros sistemas.
 
 | Programa | Para quê |
 |---|---|
@@ -25,6 +25,14 @@ sudo bash instalar.sh
 Ele mostra um endereço. Abra no navegador, escolha usuário e senha e clique em **Instalar**. Prefere sem navegador? Use `sudo bash instalar.sh --terminal`.
 
 Se algo falhar, rode de novo com o mesmo usuário e senha: o que já deu certo é mantido.
+
+## Trocar a senha
+
+```bash
+sudo bash /opt/dreamstasy/instalar.sh --senha
+```
+
+Abre a mesma página e troca nos 7 programas de uma vez. Não é preciso saber a senha antiga. TVs e celulares vão pedir a nova no Jellyfin. Se algo parar no meio, repita com a mesma senha nova.
 
 ## Remover
 

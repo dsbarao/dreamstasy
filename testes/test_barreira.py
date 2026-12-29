@@ -28,7 +28,7 @@ class Barreira(unittest.TestCase):
 
     def test_barra(self):
         casos = {"lista": "ola fulanoficticio", "curto": "oi Zeca!", "email": "a.b" + "@" + "provedor.com", "ip": "192.168." + "1.44",
-                 "ip publico": "8.8." + "4.4", "pasta": "/ho" + "me/alguem/x", "mac": "/Us" + "ers/alguem", "windows": "C:\\Us" + "ers\\alguem",
+                 "ip publico": "8.8." + "4.4", "pasta": "/ho" + "me/alguem/x", "mac": "/Us" + "ers/alguem", "mac 2": "/Us" + "ers/Password/x", "mac 3": "/Us" + "ers/Passwordo", "windows": "C:\\Us" + "ers\\alguem",
                  "qbt": "qbt" + "_" + "a1" * 14, "hex": "ab12" * 8, "privada": "-----BEGIN PRIVATE" + " KEY-----"}
         for nome, texto in casos.items():
             with self.subTest(nome):
@@ -48,7 +48,7 @@ class Barreira(unittest.TestCase):
         self.assertEqual(self.roda("mensagem", m).returncode, 1)
 
     def test_libera(self):
-        self.poe("porta 0.0.0.0 e 127.0.0.1, rede 10.0.0.0/8, versao 7.1.2.11103, sha256:" + "ab" * 32 + ", x@exemplo.invalid, ezecaela, /Users/AuthenticateByName\n")
+        self.poe("porta 0.0.0.0 e 127.0.0.1, rede 10.0.0.0/8, versao 7.1.2.11103, sha256:" + "ab" * 32 + ", x@exemplo.invalid, ezecaela, /Users/AuthenticateByName, /Users/Password?x=1\n")
         r = self.roda("preparado"); self.assertEqual(r.returncode, 0, r.stdout)
 
     def test_historico(self):

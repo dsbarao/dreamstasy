@@ -141,8 +141,20 @@ def login_jellyfin(u, s):
     if d is None:
         raise Falha("já existe uma conta com outro usuário ou senha")
     if not d["User"]["Policy"]["IsAdministrator"]:
-        raise Falha("a conta existe, mas não e administradora")
+        raise Falha("a conta existe, mas não é administradora")
     return d["AccessToken"]
+
+
+def troca_jellyfin(u, s):
+    """Com a chave que a Seerr guarda, nao e preciso saber a senha antiga. Os outros aparelhos sao desconectados."""
+    if prova_jellyfin(u, s):
+        return
+    with open(os.path.join(prepara.CONFIG, "seerr/settings.json"), encoding="utf-8") as f:
+        chave = json.load(f)["jellyfin"]["apiKey"]
+    conta = next((x["Id"] for x in certo(jelly("/Users", token=chave)) if x["Name"].lower() == u.lower()), None)
+    if not conta:
+        raise Falha("a conta da instalação não existe mais no Jellyfin")
+    certo(jelly("/Users/Password?" + urllib.parse.urlencode({"userId": conta}), "POST", {"NewPw": s}, chave))
 
 
 def entra_arr(nome, u, s):
@@ -153,8 +165,11 @@ def entra_arr(nome, u, s):
 
 
 def login_arr(nome, u, s):
-    if entra_arr(nome, u, s):
-        return
+    if not entra_arr(nome, u, s):
+        grava_arr(nome, u, s)
+
+
+def grava_arr(nome, u, s):
     d = arr(nome, "/config/host")
     d.update(username=u, password=s, passwordConfirmation=s, authenticationMethod="forms", authenticationRequired="enabled")
     arr(nome, f"/config/host/{d['id']}", "PUT", d)
@@ -169,9 +184,13 @@ def entra_qbit(u, s):
 
 def login_qbit(u, s):
     if not entra_qbit(u, s):
-        certo(pede(BASES["qbittorrent"] + "/api/v2/app/setPreferences", "POST",
-                   {"json": json.dumps({"web_ui_username": u, "web_ui_password": s})},
-                   {"Authorization": "Bearer " + (prepara.le_chave("qbittorrent") or "")}, forma=True))
+        grava_qbit(u, s)
+
+
+def grava_qbit(u, s):
+    certo(pede(BASES["qbittorrent"] + "/api/v2/app/setPreferences", "POST",
+               {"json": json.dumps({"web_ui_username": u, "web_ui_password": s})},
+               {"Authorization": "Bearer " + (prepara.le_chave("qbittorrent") or "")}, forma=True))
 
 
 def baz(caminho, corpo=None):
@@ -190,7 +209,11 @@ def entra_bazarr(u, s):
 
 def login_bazarr(u, s):
     if not entra_bazarr(u, s):
-        baz("system/settings", [("settings-auth-type", "form"), ("settings-auth-username", u), ("settings-auth-password", s)])
+        grava_bazarr(u, s)
+
+
+def grava_bazarr(u, s):
+    baz("system/settings", [("settings-auth-type", "form"), ("settings-auth-username", u), ("settings-auth-password", s)])
 
 
 def seerr(caminho, metodo="GET", corpo=None):
@@ -400,6 +423,28 @@ def confere_entrada(u, s):
         return "Senha: de 10 a 128 caracteres, sem espaço no começo ou no fim."
 
 
+def troca_senha():
+    s = sys.stdin.readline().rstrip("\n")
+    if erro := confere_entrada("pessoa", s):
+        sys.exit(erro)
+    etapa("Programas ligados", espera_todos, 1)
+    # o usuario foi guardado na instalacao; repetir com a mesma senha nova completa uma troca interrompida
+    u = etapa("Usuário encontrado", lambda: arr("radarr", "/config/host")["username"] or falta_instalar())
+    etapa("Senha nova no Jellyfin", lambda: troca_jellyfin(u, s))
+    # grava direto: experimentar antes contaria como senha errada, e alguns programas travam depois de cinco
+    for n in API:
+        etapa(f"Senha nova no {NOME[n]}", lambda: grava_arr(n, u, s))
+    etapa("Senha nova no qBittorrent", lambda: grava_qbit(u, s))
+    etapa("Senha nova no Bazarr", lambda: grava_bazarr(u, s))
+    for n in NOME:
+        etapa(f"{NOME[n]}: senha certa entra, errada não", lambda: prova_login(n, u, s), 12)
+    print("Senha trocada em todos.")
+
+
+def falta_instalar():
+    raise Falha("termine a instalação antes de trocar a senha")
+
+
 def main():
     linhas = sys.stdin.read().split("\n")
     u, s = (linhas + ["", ""])[:2]
@@ -438,4 +483,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    troca_senha() if sys.argv[1:] == ["senha"] else main()

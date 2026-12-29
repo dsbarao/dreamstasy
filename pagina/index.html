@@ -131,8 +131,8 @@ a{color:#ffc2d0}
     <form class="painel" id="tela-formulario" hidden>
       <p id="convite">Escolha um usuário e uma senha. Eles vão valer nos 7 programas.</p>
       <p class="erro" role="alert" hidden></p>
-      <label for="usuario">Usuário <span class="dica">sem espaço nem acento</span></label>
-      <input id="usuario" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" title="Letras sem acento, números, ponto, traço ou sublinhado" required>
+      <div id="bloco-usuario"><label for="usuario">Usuário <span class="dica">sem espaço nem acento</span></label>
+      <input id="usuario" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" title="Letras sem acento, números, ponto, traço ou sublinhado" required></div>
       <div class="senhas">
         <div><label for="senha">Senha <span class="dica">10 ou mais</span></label>
         <input id="senha" type="password" autocomplete="new-password" minlength="10" maxlength="128" required></div>
@@ -141,7 +141,7 @@ a{color:#ffc2d0}
       </div>
       <button type="button" class="leve" id="mostrar" aria-pressed="false">Mostrar a senha</button>
       <button id="instalar">Instalar</button>
-      <p class="aviso">Ao baixar por torrent, você também envia o arquivo a outras pessoas e responde pelo que compartilha.</p>
+      <p class="aviso" id="aviso">Ao baixar por torrent, você também envia o arquivo a outras pessoas e responde pelo que compartilha.</p>
     </form>
 
     <div class="painel" id="tela-instalando" hidden>
@@ -150,19 +150,20 @@ a{color:#ffc2d0}
     </div>
 
     <div class="painel" id="tela-pronto" hidden>
-      <p>Entre em todos com o usuário e a senha que você escolheu.</p>
+      <p id="entrada">Entre em todos com o usuário e a senha que você escolheu.</p>
       <div class="atalhos">
         <a class="ir" data-porta="8096" target="_blank" rel="noreferrer">Assistir<small>Jellyfin</small></a>
         <a class="ir segundo" data-porta="5055" target="_blank" rel="noreferrer">Pedir<small>Seerr</small></a>
       </div>
-      <p><b>Falta uma escolha sua:</b> os pedidos só baixam depois que você adicionar fontes de busca no <a data-porta="9696" target="_blank" rel="noreferrer">Prowlarr</a>. Use só as que você tem direito de usar.</p>
+      <p id="escolha"><b>Falta uma escolha sua:</b> os pedidos só baixam depois que você adicionar fontes de busca no <a data-porta="9696" target="_blank" rel="noreferrer">Prowlarr</a>. Use só as que você tem direito de usar.</p>
       <p class="endereco" id="endereco" hidden></p>
       <details><summary>Outros programas</summary><ul>
         <li><a data-porta="8080" target="_blank" rel="noreferrer">qBittorrent</a>: downloads</li>
         <li><a data-porta="7878" target="_blank" rel="noreferrer">Radarr</a>: ajustes de filmes</li>
         <li><a data-porta="8989" target="_blank" rel="noreferrer">Sonarr</a>: ajustes de séries</li>
         <li><a data-porta="6767" target="_blank" rel="noreferrer">Bazarr</a>: legendas</li>
-      </ul></details>
+      </ul>
+      <p class="aviso">Para trocar a senha de todos de uma vez, rode na máquina onde instalou: <b>sudo bash /opt/dreamstasy/instalar.sh --senha</b></p></details>
     </div>
 
     <div class="painel" id="tela-sumiu" hidden>
@@ -175,7 +176,9 @@ a{color:#ffc2d0}
 const $ = s => document.querySelector(s), telas = ["codigo", "formulario", "instalando", "pronto", "sumiu"];
 const PROGRAMAS = [["Jellyfin", "assistir"], ["Seerr", "pedir"], ["Radarr", "filmes"], ["Sonarr", "séries"], ["Bazarr", "legendas"], ["Prowlarr", "fontes de busca"], ["qBittorrent", "downloads"]];
 const ETAPAS = {1: "Conferindo a máquina", 2: "Conferindo a máquina", 3: "Preparando", 4: "Baixando os programas", 5: "Ligando um no outro"};
-const PASSOS = 45, tracos = [...document.querySelectorAll(".yume path")];
+const ETAPAS_SENHA = {1: "Conferindo os programas", 2: "Trocando a senha"};
+let troca = false, PASSOS = 45;
+const tracos = [...document.querySelectorAll(".yume path")];
 let codigo = "", tela = "", falhas = 0, relogio = 0;
 
 const guarda = v => { try { v ? sessionStorage.setItem("codigo", v) : sessionStorage.removeItem("codigo"); } catch {} };
@@ -206,29 +209,38 @@ $("#programas").append(...PROGRAMAS.map(([n, para]) => {
   li.dataset.nome = n; b.textContent = n; s.textContent = para; li.append(document.createElement("i"), b, s); return li;
 }));
 
+function viraTroca() {
+  troca = true; PASSOS = 17;
+  $("#bloco-usuario").remove(); $("#aviso").textContent = "TVs e celulares vão pedir a senha nova no Jellyfin.";
+  $("#convite").textContent = "Escolha a senha nova. Ela vai valer nos 7 programas, e não é preciso saber a antiga.";
+  $("#instalar").textContent = "Trocar a senha"; $("#entrada").textContent = "O usuário continua o mesmo. TVs e celulares vão pedir a senha nova no Jellyfin.";
+  $("#escolha").hidden = true;
+}
+
 function pinta(e) {
+  if (e.modo === "senha" && !troca) viraTroca();
   if (e.fase === "formulario" || e.fase === "erro") {
     neon(e.fase === "erro" ? Math.min(12, Math.floor(e.avanco * 13 / PASSOS)) : 13);
     if (tela !== "formulario") { avisa("formulario", e.erro); $("#instalar").disabled = false; }
-    mostra("formulario", e.fase === "erro" ? "Quase. Tente de novo" : "Um login para tudo");
-    if (e.fase === "erro") { $("#instalar").textContent = "Continuar"; $("#convite").textContent = "O que deu certo ficou guardado. Digite o mesmo usuário e a mesma senha para continuar."; }
+    mostra("formulario", e.fase === "erro" ? "Quase. Tente de novo" : troca ? "Trocar a senha" : "Um login para tudo");
+    if (e.fase === "erro") { $("#instalar").textContent = "Continuar"; $("#convite").textContent = troca ? "Uma parte já pode estar com a senha nova. Digite a mesma senha nova para completar." : "O que deu certo ficou guardado. Digite o mesmo usuário e a mesma senha para continuar."; }
     return false;
   }
   if (e.fase === "pronto") {
     neon(13);
     for (const a of document.querySelectorAll("[data-porta]")) a.href = `http://${location.hostname}:${a.dataset.porta}`;
     if (e.endereco) { $("#endereco").textContent = `Para assistir na TV ou no celular, use o endereço http://${e.endereco}:8096`; $("#endereco").hidden = false; }
-    mostra("pronto", "Pronto. Boa sessão!");
+    mostra("pronto", troca ? "Senha trocada" : "Pronto. Boa sessão!");
     guarda(""); return false;
   }
   neon(Math.min(12, Math.floor(e.avanco * 13 / PASSOS)), true);
   for (const li of $("#programas").children) {
     const p = e.programas[li.dataset.nome];
     li.className = p === "baixado" ? "baixado" : p ? "login" : "";
-    li.lastChild.textContent = p || PROGRAMAS.find(x => x[0] === li.dataset.nome)[1];
+    li.lastChild.textContent = (troca && p ? "senha nova" : p) || PROGRAMAS.find(x => x[0] === li.dataset.nome)[1];
   }
-  mostra("instalando", ETAPAS[e.etapa] || "Começando");
-  $("#agora").textContent = e.etapa === "4" ? "Cerca de 1,5 GB na primeira vez. O tempo depende da sua internet; pode deixar esta página aberta." : e.agora;
+  mostra("instalando", (troca ? ETAPAS_SENHA : ETAPAS)[e.etapa] || "Começando");
+  $("#agora").textContent = !troca && e.etapa === "4" ? "Cerca de 1,5 GB na primeira vez. O tempo depende da sua internet; pode deixar esta página aberta." : e.agora;
   return true;
 }
 
@@ -256,7 +268,7 @@ $("#tela-formulario").addEventListener("submit", async ev => {
   if ($("#senha").value !== $("#outra").value) { avisa("formulario", "As duas senhas ficaram diferentes."); $("#outra").focus(); return; }
   avisa("formulario"); $("#instalar").disabled = true;
   try {
-    const [cod, r] = await chama("instalar", {usuario: $("#usuario").value, senha: $("#senha").value});
+    const [cod, r] = await chama("instalar", {usuario: troca ? "" : $("#usuario").value, senha: $("#senha").value});
     if (cod === 403) return pedeCodigo(r.erro);
     if (cod === 200) { $("#senha").value = $("#outra").value = ""; if ($("#senha").type === "text") $("#mostrar").click(); }
     if (cod === 200 || cod === 409) return acompanha();

@@ -3,6 +3,7 @@
 #   sudo bash instalar.sh              abre a página de instalação
 #   sudo bash instalar.sh --terminal   instala por aqui mesmo; pode rodar de novo com a mesma senha
 #   sudo bash instalar.sh --entrada    igual, lendo usuário e senha da entrada (duas linhas)
+#   sudo bash instalar.sh --senha      abre a página de trocar a senha (também aceita --terminal ou --entrada depois)
 #   sudo bash instalar.sh --conferir   só vê se a máquina serve
 #   sudo bash instalar.sh --remover    remove os programas; nunca apaga vídeos
 set -euo pipefail
@@ -11,15 +12,30 @@ aqui=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 casa=/opt/dreamstasy
 dados=${DREAMSTASY_DADOS:-/srv/dreamstasy}
 modo=${1:-}
+jeito=${2:-}
 porta=7700
 para() { echo; echo "Parou: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || para "rode com sudo: sudo bash instalar.sh"
-case "$modo" in ""|--terminal|--entrada|--conferir|--remover) ;; *) para "opção desconhecida: $modo" ;; esac
+case "$modo" in ""|--terminal|--entrada|--conferir|--senha|--remover) ;; *) para "opção desconhecida: $modo" ;; esac
 meu_ip() { ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p'; }
 
-if [ -z "$modo" ]; then
+pede_senha() {
+  while :; do
+    IFS= read -rsp "   Senha (10 ou mais caracteres; não aparece): " senha; echo
+    IFS= read -rsp "   Repita a senha: " outra; echo
+    [ "$senha" != "$outra" ] || break
+    echo "   Ficaram diferentes. De novo."
+  done
+  unset outra
+}
+if [ "$modo" = --senha ]; then
+  case "$jeito" in ""|--terminal|--entrada) ;; *) para "opção desconhecida: $jeito" ;; esac
+  [ -f "$casa/ajustes.env" ] || para "instale primeiro."
+fi
+
+if [ -z "$modo$jeito" ] || [ "$modo$jeito" = --senha ]; then
   # A página roda sem poder de administrador. Ela só entrega usuário e senha; quem instala é este arquivo.
-  bash "$aqui/instalar.sh" --conferir
+  [ -n "$modo" ] || bash "$aqui/instalar.sh" --conferir
   [ -z "$(ss -Hltn "sport = :$porta")" ] || para "a porta $porta já está em uso. Feche a outra página ou use --terminal."
   if ! command -v python3 >/dev/null; then
     { apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y python3; } >/dev/null 2>&1 || para "falta o Python 3. Use --terminal."
@@ -31,7 +47,7 @@ if [ -z "$modo" ]; then
   install -m 644 "$aqui"/pagina/pagina.py "$aqui"/pagina/index.html "$tmp/pagina/"
   install -m 644 "$aqui"/nucleo/*.py "$tmp/nucleo/"
   codigo=$(head -c 600 /dev/urandom | LC_ALL=C tr -dc 'A-HJ-NP-Z2-9' | cut -c1-8)
-  coproc PAGINA { exec setpriv --reuid=65534 --regid=65534 --clear-groups --no-new-privs --inh-caps=-all --bounding-set=-all python3 -B "$tmp/pagina/pagina.py" "$porta"; }
+  coproc PAGINA { exec setpriv --reuid=65534 --regid=65534 --clear-groups --no-new-privs --inh-caps=-all --bounding-set=-all python3 -B "$tmp/pagina/pagina.py" "$porta" "${modo:-instalar}"; }
   pid=$PAGINA_PID
   exec 8>&"${PAGINA[1]}" 7<&"${PAGINA[0]}"; eval "exec ${PAGINA[1]}>&- ${PAGINA[0]}<&-"
   echo "$codigo" >&8; r=""; read -r r <&7 || true
@@ -46,10 +62,11 @@ if [ -z "$modo" ]; then
     d=/run/user/$(id -u "$SUDO_USER")
     runuser -u "$SUDO_USER" -- env XDG_RUNTIME_DIR="$d" DBUS_SESSION_BUS_ADDRESS="unix:path=$d/bus" xdg-open "http://localhost:$porta/#$codigo" >/dev/null 2>&1 7<&- 8>&- &
   fi
-  while IFS= read -r usuario <&7 && IFS= read -r senha <&7; do
-    c=0; printf '%s\n%s\n' "$usuario" "$senha" | bash "$aqui/instalar.sh" --entrada 2>&1 7<&- 8>&- | tee -p /dev/stderr 2>&8 || c=1 # a página recebe pelo 2: o bash fecha o 8 ao abrir outro programa
+  if [ -z "$modo" ]; then faz=(--entrada); else faz=("$modo" --entrada); fi
+  while { [ -n "$modo" ] || IFS= read -r usuario <&7; } && IFS= read -r senha <&7; do
+    c=0; { [ -n "$modo" ] || printf '%s\n' "$usuario"; printf '%s\n' "$senha"; } | bash "$aqui/instalar.sh" "${faz[@]}" 2>&1 7<&- 8>&- | tee -p /dev/stderr 2>&8 || c=1 # a página recebe pelo 2: o bash fecha o 8 ao abrir outro programa
     unset senha; echo "fim $c" >&8
-    [ "$c" = 1 ] || { exec 8>&-; echo; echo "A página fecha sozinha em instantes."; wait "$pid" || true; pid=""; exit 0; }
+    [ "$c" = 1 ] || { exec 8>&-; echo; echo "A página fecha sozinha em instantes."; wait "$pid" || true; exit 0; }
     echo "Tente de novo pela página."
   done
   para "a página fechou antes de terminar. Rode de novo."
@@ -57,6 +74,21 @@ fi
 
 exec 9>/run/lock/dreamstasy.lock; flock -n 9 || para "outra instalação está em andamento."
 dc() { docker compose --project-directory "$casa" --env-file "$casa/ajustes.env" -f "$casa/compose.yaml" "$@"; }
+
+# se a vez anterior foi interrompida, o configurador dela pode continuar vivo e atrapalhar este
+tira_sobra() { docker ps -aq --filter label=com.docker.compose.project=dreamstasy --filter label=com.docker.compose.service=configura | xargs -r docker rm -f >/dev/null; }
+
+if [ "$modo" = --senha ]; then
+  if [ "$jeito" = --terminal ]; then [ -t 0 ] || para "abra em um terminal ou use --entrada."; pede_senha; else IFS= read -r senha || true; fi
+  echo "1/2 Conferindo os programas"
+  tira_sobra
+  dc up -d --quiet-pull 2>"$casa/ultimo-erro.log" || para "os programas não ligaram. Detalhes em $casa/ultimo-erro.log"
+  rm -f "$casa/ultimo-erro.log"
+  echo "2/2 Trocando a senha"
+  printf '%s\n' "$senha" | dc --progress quiet --profile configura run --rm -T --no-deps configura python /nucleo/configura.py senha ||
+    para "uma parte já pode estar com a senha nova. Repita com a mesma senha nova para completar."
+  exit 0
+fi
 
 if [ "$modo" = --remover ]; then
   [ -f "$casa/compose.yaml" ] || para "não ha instalação em $casa."
@@ -124,13 +156,7 @@ if [ "$modo" = --entrada ]; then
 else
   [ -t 0 ] || para "abra em um terminal ou use --entrada."
   read -rp "   Usuário: " usuario
-  while :; do
-    IFS= read -rsp "   Senha (10 ou mais caracteres; não aparece): " senha; echo
-    IFS= read -rsp "   Repita a senha: " outra; echo
-    [ "$senha" != "$outra" ] || break
-    echo "   Ficaram diferentes. De novo."
-  done
-  unset outra
+  pede_senha
 fi
 [[ "$usuario" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$ ]] || para "usuário: de 3 a 32 letras sem acento, números, ponto, traço ou sublinhado."
 [ "${#senha}" -ge 10 ] || para "a senha precisa de 10 ou mais caracteres."
@@ -142,6 +168,8 @@ if [ "$aqui" != "$casa" ]; then
   rm -rf "$casa/nucleo"
   install -d "$casa/nucleo"
   install -m 644 "$aqui"/nucleo/*.py "$casa/nucleo/"
+  install -d "$casa/pagina"
+  install -m 644 "$aqui/pagina/pagina.py" "$aqui/pagina/index.html" "$casa/pagina/"
   install -m 644 "$aqui/compose.yaml" "$casa/"
   install -m 755 "$aqui/instalar.sh" "$casa/"
 fi
@@ -170,8 +198,7 @@ if ! dc up -d --quiet-pull 2>"$casa/ultimo-erro.log"; then
 fi
 rm -f "$casa/ultimo-erro.log"
 
-# se a vez anterior foi interrompida, o configurador dela pode continuar vivo e atrapalhar este
-docker ps -aq --filter label=com.docker.compose.project=dreamstasy --filter label=com.docker.compose.service=configura | xargs -r docker rm -f >/dev/null
+tira_sobra
 echo "5/5 Criando os logins e ligando um programa no outro"
 if ! printf '%s\n%s\n' "$usuario" "$senha" | dc --progress quiet --profile configura run --rm -T --no-deps configura; then
   para "o que deu certo ficou guardado. Rode de novo com o mesmo usuário e senha."

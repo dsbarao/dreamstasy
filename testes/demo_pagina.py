@@ -1,4 +1,4 @@
-"""Mostra a página com um instalador de mentira: python3 testes/demo_pagina.py [porta] [codigo]
+"""Mostra a página com um instalador de mentira: python3 testes/demo_pagina.py [porta] [codigo] [--senha]
 Nada é instalado. Com a senha "falha12345", a primeira tentativa para no meio."""
 import os, re, subprocess, sys, time
 
@@ -6,7 +6,12 @@ raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NOMES = "Radarr Sonarr Prowlarr qBittorrent Seerr Bazarr Jellyfin".split()
 
 
-def linhas(falha):
+def linhas(falha, troca):
+    if troca:
+        yield 1, "1/2 Conferindo os programas"; yield 1, "2/2 Trocando a senha"; yield .5, "  [ok] Programas ligados"; yield .3, "  [ok] Usuário encontrado"
+        for n in NOMES[:-1]: yield .6, f"  [ok] Senha nova no {n}"
+        for n in NOMES: yield .6, f"  [ok] {n}: senha certa entra, errada não"
+        yield 0, "Senha trocada em todos."; yield 0, "fim 0"; return
     yield 1, "1/5 Conferindo a máquina"; yield 1.5, "   Instalando o Docker pelo repositório oficial"
     yield 0, "2/5 Seu usuário e sua senha"; yield 1, "3/5 Preparando"; yield 1, "4/5 Baixando e ligando os programas (cerca de 1,5 GB na primeira vez)"
     yield .5, "  [ok] Configurador baixado"
@@ -24,16 +29,17 @@ def linhas(falha):
 
 
 if __name__ == "__main__":
+    troca = "--senha" in sys.argv; sys.argv = [x for x in sys.argv if x != "--senha"]
     porta, codigo = (sys.argv[1:] + ["7700", "DEMODEMO"][len(sys.argv) - 1:])[:2]
     ritmo = float(os.environ.get("DS_RITMO", "1"))
-    p = subprocess.Popen([sys.executable, "-B", raiz + "/pagina/pagina.py", porta], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1,
+    p = subprocess.Popen([sys.executable, "-B", raiz + "/pagina/pagina.py", porta, *(["--senha"] if troca else [])], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1,
                          env=os.environ | {"DS_ESCUTA": "127.0.0.1", "DS_ESPERA_FINAL": os.environ.get("DS_ESPERA_FINAL", "1800")})
     p.stdin.write(codigo + "\n"); p.stdout.readline()
     print(f"http://localhost:{porta}/#{codigo}", flush=True)
     vezes = 0
-    while p.stdout.readline():
-        senha = p.stdout.readline(); vezes += 1; ultima = ""
-        for espera, t in linhas(vezes == 1 and senha.startswith("falha")):
+    while senha := p.stdout.readline():
+        senha = senha if troca else p.stdout.readline(); vezes += 1; ultima = ""
+        for espera, t in linhas(vezes == 1 and senha.startswith("falha"), troca):
             time.sleep(espera * ritmo); p.stdin.write(t + "\n"); ultima = t
         if ultima == "fim 0": break
     p.stdin.close(); p.wait()
