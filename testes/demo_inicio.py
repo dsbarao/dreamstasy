@@ -33,10 +33,14 @@ class Mundo:
             parado("D5", "Recente.2020", "No files found are eligible for import in /x", "importPending"),
             {**parado("D6", "Normal.2020", "", "downloading"), "trackedDownloadStatus": "ok"},
             parado("D7", "Teimoso.Agent.2017", PELO_ID, movieId=6, movie=FILMES[4]),
+            parado("D9", "Quebrado.2010", "Unable to parse download"),
+            parado("DA", "Big.Bunny.Buck.1080p.WEB", "Movie title mismatch, automatic import is not possible. Manual Import required."),
+            parado("DB", "Ja.Tenho.1080p", PELO_ID, movieId=20, movie={"id": 20, "title": "Já Tenho", "year": 2001, "hasFile": True}),
             parado("D8", "Tears.Pack.2012", PELO_ID, movieId=7, movie=FILMES[5])] if cheio else [],
             "sonarr": [parado("S1", "P1.Temporada.1", "Unknown Series", seriesId=9, episodeId=n, series=SERIE) for n in (91, 92)] if cheio else []}
         s.arqs = {"D1": [arq("D1", "u.mkv", 9e9, "Unknown Movie"), arq("D1", "extra.mkv", 1e7, "Sample")], "D2": [arq("D2", "b.mkv", 9e9, "Unknown Movie")],
                   "D3": [arq("D3", "c.mkv", 1e7, "Sample")], "D7": [arq("D7", "t.mkv", 9e9, "Unknown Movie")], "D8": [arq("D8", "1.mkv", 9e9), arq("D8", "2.mkv", 8e9)],
+                  "DA": [arq("DA", "semano.mkv", 9e9, "Unknown Movie")], "DB": [arq("DB", "tem.mkv", 9e9, "Unknown Movie")],
                   "S1": [arq("S1", f"e{n}.mkv", 1e9, series=SERIE, episodes=[{"id": 90 + n}], releaseType="singleEpisode") for n in (1, 2)] + [arq("S1", "x.mkv", 1e8, "Unable to parse file")]}
         pb, en = {"name": "Brazilian Portuguese", "code2": "pb"}, {"name": "English", "code2": "en"}
         s.filmes = [{"title": "Sintel", "radarrId": 5, "missing_subtitles": [pb, en]}, {"title": "Só falta a inglesa", "radarrId": 6, "missing_subtitles": [en]}] if cheio else []
@@ -64,7 +68,9 @@ class Mundo:
         if r == "movie": return 200, FILMES
         if r == "rootfolder": return 200, [{"path": "/dados/biblioteca/filmes", "freeSpace": 812e9}]
         if r == "indexer": return 200, [{}] * s.fontes
-        if r == "manualimport" and metodo == "GET": return 200, s.arqs.get(q.get("downloadId"), [])
+        if r == "manualimport" and metodo == "GET" and q.get("downloadId") != "D9": return 200, s.arqs.get(q.get("downloadId"), [])
+        if r == "manualimport" and metodo == "GET" and q.get("downloadId") == "D9": return 500, None
+        if r == "manualimport" and corpo[0]["path"].endswith(("semano.mkv", "tem.mkv")): return 500, None  # como o real, com nome que ele nao entende
         if r == "manualimport":
             return 200, [{**x, "rejections": [y for y in next(a for a in s.arqs[x["downloadId"]] if a["path"] == x["path"])["rejections"] if y["reason"] != "Unknown Movie"]} for x in corpo]
         if r == "command": s.ordens.append((nome, corpo, time.time())); return 201, {"id": len(s.ordens)}

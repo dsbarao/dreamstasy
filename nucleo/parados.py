@@ -64,12 +64,19 @@ def filme(q, arqs):
     ops, recusas = [], []
     for m in cand:
         # o proprio Radarr reavalia o arquivo como sendo deste filme
-        r = c.arr("radarr", "/manualimport", "POST", [{**{k: a.get(k) for k in COMUNS}, "id": a.get("id", 0), "movieId": m["id"]}])[0]
+        det = ""
+        try:
+            r = c.arr("radarr", "/manualimport", "POST", [{**{k: a.get(k) for k in COMUNS}, "id": a.get("id", 0), "movieId": m["id"]}])[0]
+        except c.Falha:
+            # nome que ele nao entende, como um sem ano: a conferencia da erro, mas a importacao funciona
+            r, det = dict(a), "O Radarr não conseguiu conferir o conteúdo; confirme só se tiver certeza"
+            if m.get("hasFile"):
+                r["rejections"] = [*(a.get("rejections") or []), {"reason": "existing file"}]
         rec = reprova(r)
         if rec and not motivo(rec)[1]:
             recusas += rec
             continue
-        ops.append({"nome": rotulo(m), "detalhe": "", "arquivos": [{**{k: a.get(k) if r.get(k) is None else r[k] for k in COMUNS}, "movieId": m["id"]}]})
+        ops.append({"nome": rotulo(m), "detalhe": det, "arquivos": [{**{k: a.get(k) if r.get(k) is None else r[k] for k in COMUNS}, "movieId": m["id"]}]})
     return ops, recusas
 
 
@@ -122,8 +129,11 @@ def olha(prog):
         if velho and velho["marca"] == marca and agora - velho["olhado"] < 600:
             novos[id_] = velho
             continue
-        arqs = busca(prog, "manualimport", downloadId=did, filterExistingFiles="true") or []
-        ops, recusas = (filme if prog == "radarr" else serie)(q, arqs)
+        try:
+            arqs = busca(prog, "manualimport", downloadId=did, filterExistingFiles="true") or []
+            ops, recusas = (filme if prog == "radarr" else serie)(q, arqs)
+        except (c.Falha, KeyError, TypeError, ValueError, AttributeError):  # um item ruim nao esconde os outros
+            ops, recusas = [], []
         if any(m and not n for m, n in (motivo([t]) for t in textos)):  # a fila ja diz que o problema e outro
             ops, recusas = [], recusas or textos
         novos[id_] = {"marca": marca, "olhado": agora, "prog": prog, "did": did, "opcoes": ops, "situacao": "parado", "aviso": "",

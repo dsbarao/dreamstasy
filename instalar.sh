@@ -152,7 +152,7 @@ fi
 [ "$modo" != --conferir ] || exit 0
 if [ -n "$falta_docker" ]; then
   echo "   Instalando o Docker pelo repositório oficial"
-  export DEBIAN_FRONTEND=noninteractive
+  export DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1
   apt-get -qq update >/dev/null && apt-get -qq install -y ca-certificates curl >/dev/null
   install -d -m 755 /etc/apt/keyrings
   curl -fsSL "https://download.docker.com/linux/$ID/gpg" -o /etc/apt/keyrings/docker.asc

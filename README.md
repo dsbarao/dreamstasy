@@ -6,6 +6,7 @@ Um servidor de filmes e séries que se instala sozinho: você escolhe **um usuá
 
 | Programa | Para quê |
 |---|---|
+| Página inicial | ver tudo num lugar só: downloads, o que parou e legendas que faltam |
 | Jellyfin | assistir |
 | Seerr | pedir filmes e séries |
 | Radarr | organizar filmes |
@@ -25,6 +26,15 @@ sudo bash instalar.sh
 Ele mostra um endereço. Abra no navegador, escolha usuário e senha e clique em **Instalar**. Prefere sem navegador? Use `sudo bash instalar.sh --terminal`.
 
 Se algo falhar, rode de novo com o mesmo usuário e senha: o que já deu certo é mantido.
+
+## Página inicial
+
+Fica em `http://ENDERECO-DO-SERVIDOR:7777`, com o mesmo usuário e senha. Só entra quem administra o Jellyfin.
+
+- **Precisa de você:** downloads que terminaram mas não entraram na biblioteca, com o motivo. Se o problema é só o nome, um clique guarda com o título certo.
+- **Downloads:** porcentagem, velocidade e tempo que falta.
+- **Legendas que faltam:** com um botão para procurar na hora.
+- **Programas:** avisa se algum parou.
 
 ## Trocar a senha
 
@@ -46,6 +56,7 @@ Os vídeos nunca são apagados.
 
 - As chaves entre os programas são criadas na sua máquina e não aparecem na tela.
 - A página de instalação roda sem poder de administrador, só aceita quem tem o código do endereço e fecha sozinha no fim. A senha passa pela sua rede sem criptografia, como no uso normal desses programas: instale em uma rede de confiança.
+- A página inicial lê as chaves de quatro programas na própria máquina e não as mostra. Ela não consegue alterar os arquivos deles.
 - O instalador não abre portas no roteador e não envia dados sobre você.
 - Nenhuma fonte de busca vem pronta. Adicione só as que você tem direito de usar.
 - Ao baixar por torrent, você também envia o arquivo a outras pessoas e responde pelo que compartilha.
@@ -56,7 +67,7 @@ Os vídeos nunca são apagados.
 python3 -m unittest discover -s testes
 ```
 
-Para ver a página sem instalar nada: `python3 testes/demo_pagina.py`.
+Para ver as páginas sem instalar nada: `python3 testes/demo_pagina.py` (instalação) e `python3 testes/demo_inicio.py` (página inicial).
 
 Os testes com os programas reais estão em [testes/real](testes/real/LEIA-ME.md).
 

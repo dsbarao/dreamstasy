@@ -7,3 +7,4 @@ sn seerr "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application
 for p in radarr:7878 sonarr:8989 prowlarr:9696; do sn ${p%:*} "$(web localhost:${p#*:}/login)" "302http://localhost:${p#*:}/"; done
 sn bazarr "$(web --data-urlencode action=login localhost:6767/api/system/account)" 204
 sn qbittorrent "$(web localhost:8080/api/v2/auth/login)" 204
+sn inicio "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Dreamstasy: 1' -H 'Content-Type: application/json' -d "$(echo "$J" | sed 's/"username"/"usuario"/; s/"password"/"senha"/')" localhost:7777/entrar)" 200

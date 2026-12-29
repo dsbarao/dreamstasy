@@ -1,0 +1,126 @@
+import http.client, json, os, re, socket, subprocess, sys, tempfile, time, unittest
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, RAIZ + "/testes")
+import demo_inicio as demo
+import prepara
+
+U, S = "pessoa", "demonstra123"
+
+
+class Inicio(unittest.TestCase):
+    def setUp(self):
+        t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup)
+        self.m = demo.Mundo(demo.prepara_config(t.name)); env = self.m.liga()
+        for x in self.m.servidores: self.addCleanup(x.server_close); self.addCleanup(x.shutdown)
+        os.environ["DS_LENTO"] = "0.3"
+        with socket.socket() as x:
+            x.bind(("127.0.0.1", 0)); self.porta = x.getsockname()[1]
+        self.p = subprocess.Popen([sys.executable, "-B", RAIZ + "/nucleo/inicio.py"], env=os.environ | env | {"DS_PORTA_INICIO": str(self.porta), "DS_RITMO": "0.03"},
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.addCleanup(self.fecha); self.cookie = ""; self.espera(lambda: self.pede("/saude")[0] == 200)
+
+    def fecha(self):
+        self.p.kill(); saida = self.p.communicate()[0]; self.assertNotIn("Traceback", saida); self.assertNotIn(S, saida)
+
+    def pede(self, c, corpo=None, metodo=None, **cab):
+        x = http.client.HTTPConnection("127.0.0.1", self.porta, timeout=8); cab = {k.replace("_", "-"): v for k, v in cab.items()}
+        x.request(metodo or ("GET" if corpo is None else "POST"), c, corpo if isinstance(corpo, (str, type(None))) else json.dumps(corpo),
+                  {"Content-Type": "application/json", "X-Dreamstasy": "1", "Cookie": self.cookie} | cab)
+        r = x.getresponse(); b = r.read().decode(); x.close(); self.r = r
+        return r.status, json.loads(b) if "json" in r.getheader("Content-Type") else b
+
+    def entra(self, u=U, s=S):
+        cod, r = self.pede("/entrar", {"usuario": u, "senha": s})
+        if cod == 200: self.cookie = self.r.getheader("Set-Cookie").split(";")[0]
+        return cod, r
+
+    def espera(self, f, seg=15):
+        fim = time.time() + seg
+        while time.time() < fim:
+            try:
+                if r := f(): return r
+            except (OSError, KeyError, TypeError): pass
+            time.sleep(.05)
+        self.fail("não aconteceu a tempo")
+
+    def ve(self): return self.pede("/situacao")[1]
+    def parados(self): return {x["id"][-2:].upper(): x for x in self.ve()["parados"]}
+
+    def test_sem_entrar_nada_aparece(self):
+        for c in ("", "dreamstasy=", "dreamstasy=errado", 'a=";;b', "dreamstasy=" + "0" * 64):
+            self.cookie = c; self.assertEqual(self.pede("/situacao")[0], 401, c)
+            for x in ("/importar", "/procurar", "/sair"): self.assertEqual(self.pede(x, {"a": 1})[0], 401)
+        self.assertEqual([p for p in self.m.pedidos if p[0] != "jellyfin"], [])
+
+    def test_entrar_e_sair(self):
+        self.assertEqual(self.entra(s="errada")[0], 403); self.assertEqual(self.entra("visita")[0], 403); self.assertFalse(self.cookie)
+        self.assertEqual(self.entra()[0], 200); c = self.r.getheader("Set-Cookie")
+        for x in ("HttpOnly", "SameSite=Strict"): self.assertIn(x, c)
+        self.assertEqual(self.pede("/situacao")[0], 200); velho = self.cookie
+        self.assertEqual(self.pede("/sair", {"a": 1})[0], 200); self.cookie = velho; self.assertEqual(self.pede("/situacao")[0], 401)
+
+    def test_muitas_senhas_erradas(self):
+        for _ in range(5): self.assertEqual(self.entra(s="errada")[0], 403)
+        n = len(self.m.pedidos); self.assertEqual(self.entra()[0], 429); self.assertEqual(len(self.m.pedidos), n)
+
+    def test_jellyfin_fora_nao_conta_como_erro(self):
+        self.m.fora.add("jellyfin")
+        for _ in range(7): self.assertEqual(self.entra()[0], 503)
+        self.m.fora.clear(); self.assertEqual(self.entra()[0], 200)
+
+    def test_pedidos_ruins(self):
+        self.entra()
+        for c in ("", "x", "[]", "1", "[" * 3000, json.dumps({"a": "x" * 5000})): self.assertEqual(self.pede("/procurar", c)[0], 400, c[:9])
+        self.assertEqual(self.pede("/procurar", {"a": 1}, Content_Type="text/plain")[0], 400)
+        self.assertEqual(self.pede("/procurar", {"a": 1}, X_Dreamstasy="0")[0], 404)
+        for d in ({"usuario": 1, "senha": 2}, {"usuario": U}, {"usuario": "", "senha": ""}, {"usuario": U, "senha": "x" * 200}): self.assertEqual(self.pede("/entrar", d)[0], 400)
+        for c in ("/inicio.html", "/../nucleo/prepara.py", "/config/radarr/config.xml"): self.assertEqual(self.pede(c)[0], 404)
+
+    def test_mostra_tudo_sem_segredos(self):
+        self.entra(); e = self.espera(lambda: (lambda e: e if e["downloads"] and e["legendas"] and e["disco"] and len(e["parados"]) == 9 else None)(self.ve()))
+        self.assertEqual([x["situacao"] for x in e["downloads"]["lista"]], ["baixando", "parado", "fila", "baixado", "baixado"])
+        self.assertEqual((e["legendas"]["total"], [x["nome"] for x in e["legendas"]["lista"]]), (4, ["Sintel", "Pioneer One"]))
+        self.assertEqual((e["disco"], e["fontes"], set(e["programas"].values())), (812e9, 4, {True}))
+        t = json.dumps(e); self.assertNotIn("/dados", t)
+        for n in ("radarr", "sonarr", "bazarr", "qbittorrent", "prowlarr"): self.assertNotIn(prepara.le_chave(n, self.m.config), t)
+
+    def test_importa_so_o_que_ofereceu(self):
+        self.entra(); d = self.espera(lambda: (lambda d: d if len(d) == 9 else None)(self.parados()))
+        self.assertEqual({k: [o["nome"] for o in v["opcoes"]] for k, v in d.items()},
+                         {"D1": ["Sprite Fright (2021)"], "D2": ["Big Buck Bunny (2008)", "Big Buck Bunny Returns (2009)"], "D3": [], "D7": ["Agent 327 (2017)"], "D8": [], "D9": [], "DA": ["Big Buck Bunny (2008)"], "DB": [], "S1": ["Pioneer One (2010)"]})
+        self.assertIn("amostra", d["D3"]["motivo"]); self.assertIn("mais de um", d["D8"]["motivo"]); self.assertEqual(d["S1"]["opcoes"][0]["detalhe"], "2 episódios; 1 arquivo fica de fora")
+        self.assertIn("não conseguiu conferir", d["DA"]["opcoes"][0]["detalhe"]); self.assertIn("igual ou melhor", d["DB"]["motivo"])
+        imp = lambda i, n, nome: self.pede("/importar", {"id": i, "opcao": n, "nome": nome})[0]; bom = "Sprite Fright (2021)"
+        for x in (("radarr-d1", 0, "Outro (1999)"), ("radarr-d1", 5, bom), ("radarr-d1", -1, bom), ("radarr-d1", True, bom), ("radarr-d3", 0, bom), ("nada", 0, bom), ([], 0, bom)): self.assertEqual(imp(*x), 409, x)
+        self.assertEqual(self.m.ordens, [])
+        self.assertEqual([imp("radarr-d1", 0, bom), imp("radarr-d1", 0, bom)], [200, 409])  # clique duplo
+        self.assertEqual([imp("sonarr-s1", 0, "Pioneer One (2010)"), imp("radarr-d7", 0, "Agent 327 (2017)")], [200, 200])
+        self.espera(lambda: all(self.parados()[x]["situacao"] == "guardado" for x in ("D1", "S1"))); self.espera(lambda: self.parados()["D7"].get("aviso"))
+        c = {o["files"][0]["downloadId"]: o for _, o, _ in self.m.ordens}
+        self.assertEqual((len(self.m.ordens), c["D1"]["files"][0]["movieId"], [f["episodeIds"] for f in c["S1"]["files"]]), (3, 1, [[91], [92]]))
+
+    def test_procura_legendas(self):
+        self.entra(); self.m.fora.add("bazarr"); self.assertEqual(self.pede("/procurar", {"a": 1})[0], 503); self.m.fora.clear()
+        self.assertEqual([self.pede("/procurar", {"a": 1})[0] for _ in range(2)], [200, 409])
+        self.assertEqual([(p[2], p[3]) for p in self.m.pedidos if p[1] == "PATCH"],
+                         [("/api/movies", {"radarrid": "5", "action": "search-missing"}), ("/api/series", {"seriesid": "9", "action": "search-missing"})])
+        self.assertGreater(self.ve()["espera_procura"], 590)
+
+    def test_programa_que_cai_e_volta(self):
+        self.entra(); self.espera(lambda: self.ve()["downloads"]["lista"]); self.m.fora.update(("qbittorrent", "bazarr", "sonarr"))
+        self.espera(lambda: (lambda e: e["downloads"].get("erro") and e["legendas"].get("erro") and not e["programas"]["Sonarr"])(self.ve()))
+        self.m.fora.clear(); self.espera(lambda: (lambda e: e["downloads"].get("lista") and e["legendas"].get("lista") and e["programas"]["Sonarr"])(self.ve()))
+
+    def test_so_pergunta_quando_alguem_olha(self):
+        time.sleep(.5); self.assertEqual(self.m.pedidos, [])
+
+    def test_pagina_fechada_para_fora(self):
+        cod, html = self.pede("/"); regra = self.r.getheader("Content-Security-Policy")
+        self.assertEqual(cod, 200); self.assertIn("default-src 'none'", regra); self.assertNotIn("unsafe", regra)
+        for x in ("https://", "cdn", " style=", " onclick=", "innerHTML ="): self.assertNotIn(x, html)
+        self.assertIsNone(re.search(r"http://(?!www\.w3\.org|\$\{)", html))
+
+
+if __name__ == "__main__":
+    unittest.main()
