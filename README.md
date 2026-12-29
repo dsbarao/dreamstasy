@@ -22,11 +22,11 @@ Um servidor de filmes e séries que se instala sozinho: você escolhe **um usuá
 Linux (Debian ou Ubuntu; nos outros, com o Docker já instalado), 4 GB de memória e 10 GB livres.
 
 ```bash
-curl -fsSL https://codeberg.org/CONTA/dreamstasy/archive/principal.tar.gz | tar xz
-sudo bash dreamstasy/instalar.sh
+curl -fsSL https://github.com/dsbarao/dreamstasy/archive/refs/heads/principal.tar.gz | tar xz
+sudo bash dreamstasy-principal/instalar.sh
 ```
 
-Ele mostra um endereço. Abra no navegador, escolha usuário e senha e clique em **Instalar**. Prefere sem navegador? Use `sudo bash dreamstasy/instalar.sh --terminal`.
+Ele mostra um endereço. Abra no navegador, escolha usuário e senha e clique em **Instalar**. Prefere sem navegador? Use `sudo bash dreamstasy-principal/instalar.sh --terminal`.
 
 Se algo falhar, rode de novo com o mesmo usuário e senha: o que já deu certo é mantido.
 
@@ -66,7 +66,7 @@ sudo bash /opt/dreamstasy/instalar.sh --copiar /pasta/de/destino
 Guarda logins, ajustes e pedidos em um arquivo, sem os vídeos. O arquivo contém as chaves dos programas: guarde em lugar seguro. Para voltar a ele, nesta máquina ou em outra:
 
 ```bash
-sudo bash dreamstasy/instalar.sh --restaurar arquivo.tar.gz
+sudo bash dreamstasy-principal/instalar.sh --restaurar arquivo.tar.gz
 ```
 
 Os vídeos precisam ser levados à parte, para a mesma pasta.
@@ -111,8 +111,8 @@ O campo `projeto` do `novidades.json` é o endereço do projeto, no Codeberg ou 
 
 ## Problemas e licença
 
-Achou um problema? Abra um relato na página do projeto, sem senhas, chaves nem endereços seus.
+Achou um problema? [Abra um relato](https://github.com/dsbarao/dreamstasy/issues), sem senhas, chaves nem endereços seus.
 
 O Dreamstasy não é feito nem apoiado pelos criadores dos programas que ele instala; os nomes são deles.
 
-Licença MIT. Os programas instalados têm as próprias licenças. Os projetos [jelly-stack](https://github.com/VitorMartinsAlves/jelly-stack) e [arrstack](https://github.com/LavX/arrstack) ajudaram na pesquisa.
+Criado por [dsbarao](https://github.com/dsbarao). Licença MIT. Os programas instalados têm as próprias licenças. Os projetos [jelly-stack](https://github.com/VitorMartinsAlves/jelly-stack) e [arrstack](https://github.com/LavX/arrstack) ajudaram na pesquisa.

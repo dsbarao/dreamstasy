@@ -10,9 +10,9 @@ projeto; o caminho dela esta em: git config dreamstasy.listapessoal
 Com --sem-lista usa so as regras publicas (para a verificacao automatica online)."""
 import ipaddress, os, re, subprocess, sys
 
-AUTOR = "Equipe Dreamstasy <equipe@dreamstasy.invalid>"
+AUTORES = ("dsbarao <133532279+dsbarao@users.noreply.github.com>", "Equipe Dreamstasy <equipe@dreamstasy.invalid>")  # so estes, com e-mail que nao e de ninguem
 EMAIL = re.compile(r"[\w.+-]+@([\w-]+(?:\.[\w-]+)+)")
-EMAIL_OK = re.compile(r"(^|\.)(invalid|example|example\.(com|org|net)|anthropic\.com)$", re.I)
+EMAIL_OK = re.compile(r"(^|\.)(invalid|example|example\.(com|org|net)|anthropic\.com|users\.noreply\.github\.com)$", re.I)
 IP = re.compile(r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.]*\d)")
 IP_OK = [ipaddress.ip_network(r) for r in ("0.0.0.0/32", "127.0.0.0/8", "192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24",
                                            "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "169.254.0.0/16")]
@@ -75,7 +75,7 @@ def olha_arquivo(nome, dados, termos):
 def olha_autoria(texto):
     for linha in texto.splitlines():
         quando, *quem = linha.split("\t")
-        if any(q != AUTOR for q in quem) or not quando.endswith("+0000 +0000"):
+        if any(q not in AUTORES for q in quem) or not quando.endswith("+0000 +0000"):
             yield "autoria ou fuso horario diferente do neutro"
 
 
@@ -87,7 +87,7 @@ def main(a):
         for nome in filter(None, git("diff", "--cached", "--name-only", "--diff-filter=d", "-z").decode().split("\0")):
             achados += olha_arquivo(nome, git("show", f":{nome}"), termos)
         for v in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
-            if not re.fullmatch(re.escape(AUTOR) + r" \d+ \+0000", git("var", v).decode().strip()):
+            if not re.fullmatch("(?:" + "|".join(map(re.escape, AUTORES)) + r") \d+ \+0000", git("var", v).decode().strip()):
                 achados.append("autoria ou fuso horario diferente do neutro (use TZ=UTC)")
     elif a[:1] == ["mensagem"] and len(a) == 2:
         achados += olha_texto("mensagem", open(a[1], encoding="utf-8").read(), termos)
