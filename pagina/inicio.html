@@ -75,6 +75,14 @@ ul{list-style:none;margin:0;padding:0}
 #parados .topo{border-color:#7a4a3a}
 #parados .linha:last-child{border:0}
 summary{cursor:pointer;padding:10px 2px;color:var(--calmo);font-size:15px}
+.quieto{background:none;border:1.5px solid #7a4152;color:var(--texto);font-weight:600;font-size:15px;padding:7px 14px}
+.quieto:hover{background:#3a1622}
+.falta{display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:center}
+.falta .trilho{margin-top:4px}
+#nova{background:#35111c;border:1.5px solid var(--lampada);border-radius:10px;padding:18px 20px}
+#nova ul{list-style:disc;padding:12px 0 4px 22px}
+#nova p{margin:10px 0 0}
+code{display:block;font:15px/1.4 ui-monospace,Consolas,monospace;background:#14070c;border-radius:8px;padding:12px 14px;margin-top:8px;overflow-wrap:anywhere;user-select:all}
 #conta{margin-top:10px}
 #conta form{max-width:440px;padding:4px 2px 10px}
 #conta .erro{margin:12px 0 0}
@@ -93,6 +101,7 @@ footer p{margin:0;padding:6px 0}
 @media (max-width:620px){
   header{gap:18px}.yume{width:58px}.nome{width:88px}
   .programas{grid-template-columns:1fr}
+  .par{flex-wrap:wrap}.par b{flex:1 1 100%}
 }
 @media (max-width:400px){.atalhos{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -148,6 +157,14 @@ footer p{margin:0;padding:6px 0}
       <ul></ul>
     </section>
 
+    <section id="nova" hidden>
+      <h2></h2>
+      <ul></ul>
+      <p>Para atualizar, rode no servidor:</p>
+      <code>sudo bash /opt/dreamstasy/instalar.sh --atualizar</code>
+      <p class="calmo">Ele guarda uma cópia antes. Se algo falhar, volta sozinho à versão de agora.</p>
+    </section>
+
     <section id="fontes" hidden>
       <div class="topo"><h2>Falta uma escolha sua</h2></div>
       <p class="vazio">Os pedidos só baixam depois que você adicionar fontes de busca no <a data-porta="9696">Prowlarr</a>. Use só as que você tem direito de usar.</p>
@@ -164,6 +181,7 @@ footer p{margin:0;padding:6px 0}
       <div class="topo"><h2>Legendas que faltam</h2><button type="button" id="procurar" hidden>Procurar agora</button></div>
       <p class="vazio"></p>
       <ul></ul>
+      <details id="quietos" hidden><summary></summary><p class="calmo">Não contam como falta. Se a legenda aparecer, ela entra do mesmo jeito.</p><ul></ul></details>
       <div id="conta" hidden>
         <p class="erro" id="recusada" role="alert" hidden></p>
         <details>
@@ -191,6 +209,7 @@ footer p{margin:0;padding:6px 0}
 
     <footer>
       <p class="calmo" id="disco"></p>
+      <p class="calmo" id="versao"></p>
       <button type="button" class="leve" id="sair">Sair</button>
     </footer>
   </div>
@@ -233,10 +252,20 @@ function mostra(sim) {
   if (!sim) { texto($("#titulo"), "Entrar"); ($("#usuario").value ? $("#senha") : $("#usuario")).focus(); }
 }
 
+function bonito(n) {  // "Nome.Da.Serie.S08E07.1080p.WEB-GRUPO" vira "Nome Da Serie · T8 E7"
+  const s = n.replace(/\.(mkv|mp4|avi)$/i, "").replace(/^\[[^\]]*\]\s*/, "").replace(/[._]+/g, " ").trim();
+  let m = s.match(/^(.+?)[ -]*\bS(\d{1,2})(?: ?E(\d{1,3})(?: ?- ?E?(\d{1,3})(?!\d))?)?(?!\d)/i);
+  if (m) return m[1].replace(/[ ([-]+$/, "").replace(/ \(?((?:19|20)\d\d)\)?$/, " ($1)") + ` · T${+m[2]}` + (m[4] ? ` E${+m[3]} a E${+m[4]}` : m[3] ? ` E${+m[3]}` : " completa");
+  const curto = s.replace(/[ ([]+(2160p|1080p|720p|480p|WEB|BluRay|x26[45]|HEVC)\b.*$/i, "");
+  m = curto.match(/^(.+)[ ([]+((?:19|20)\d\d)\b/);
+  return m ? `${m[1].replace(/[ -]+$/, "")} (${m[2]})` : curto || n;
+}
+function nome(n) { const b = cria("b", "", bonito(n)); b.title = n; return b; }
+
 function linhaDownload(d) {
   const partes = d.situacao === "baixando"
     ? [numero(Math.floor(d.pct)) + "%", d.velocidade && tamanho(d.velocidade) + "/s", d.falta && "falta " + tempo(d.falta)] : [d.pct < 100 && numero(Math.floor(d.pct)) + "%", PALAVRA[d.situacao]];
-  const barra = cria("i"), li = cria("li", "linha", "", cria("div", "par", "", cria("b", "", d.nome), cria("span", "calmo", partes.filter(Boolean).join(" · "))), cria("div", "trilho", "", barra));
+  const barra = cria("i"), li = cria("li", "linha", "", cria("div", "par", "", nome(d.nome), cria("span", "calmo", partes.filter(Boolean).join(" · "))), cria("div", "trilho", "", barra));
   barra.dataset.pct = d.pct; return li;
 }
 function pintaDownloads(d) {
@@ -248,13 +277,13 @@ function pintaDownloads(d) {
   troca(lista, indo.map(linhaDownload));
   for (const b of lista.querySelectorAll("i")) b.style.transform = `scaleX(${b.dataset.pct / 100})`;
   mais.hidden = !feitos.length; texto(mais.querySelector("summary"), feitos.length === 1 ? "1 já baixado" : feitos.length + " já baixados");
-  troca(prontos, feitos.map(x => cria("li", "linha", "", cria("div", "par", "", cria("b", "", x.nome), cria("span", "calmo", tamanho(x.tamanho))))));
+  troca(prontos, feitos.map(x => cria("li", "linha", "", cria("div", "par", "", nome(x.nome), cria("span", "calmo", tamanho(x.tamanho))))));
 }
 
 function pintaParados(lista) {
   $("#parados").hidden = !lista.length;
   troca($("#parados ul"), lista.map(p => {
-    const li = cria("li", "linha", "", cria("b", "", p.nome));
+    const li = cria("li", "linha", "", p.situacao === "guardado" ? cria("b", "", p.nome) : nome(p.nome));
     if (p.situacao === "guardado") { li.append(cria("div", "calmo", "Guardado na biblioteca.")); return li; }
     li.append(cria("div", "calmo", p.motivo + "."));
     if (p.aviso) li.append(cria("div", "", p.aviso));
@@ -280,7 +309,23 @@ function pintaLegendas(l, espera) {
   texto(b, recente ? "Procurando…" : espera > 0 ? `De novo em ${Math.ceil(espera / 60)} min` : "Procurar agora");
   texto(v, !l ? "Olhando…" : l.erro ? "O Bazarr não está respondendo." : !l.total ? "Nenhuma. Tudo com legenda." : !l.sites ? "Nenhum site de legendas está ligado no Bazarr."
     : recente ? "Procurando nos sites. O que chegar sai desta lista." : "Os sites ainda não têm. O Bazarr continua procurando sozinho.");
-  troca(s.querySelector("ul"), tem ? l.lista.map(x => cria("li", "linha", "", cria("div", "par", "", cria("b", "", x.nome), cria("span", "calmo", x.detalhe)))) : []);
+  const botao = (x, sim) => { const b = cria("button", "quieto", sim ? "Dispensar" : "Voltar"); b.type = "button"; b.dataset.chave = x.id; b.dataset.sim = +sim; b.setAttribute("aria-label", b.textContent + ": " + x.nome); return b; };
+  troca(s.querySelector("ul"), tem ? l.lista.map(x => {
+    const meio = cria("div", "", "", cria("b", "", x.nome));
+    if (x.de) {
+      const i = cria("i"); i.dataset.parte = x.com / x.de;
+      meio.append(cria("div", "calmo", `${x.com} de ${x.de} com legenda`), cria("div", "trilho", "", i));
+    }
+    return cria("li", "linha falta", "", meio, botao(x, true));
+  }) : []);
+  for (const i of s.querySelectorAll("ul i")) i.style.transform = `scaleX(${i.dataset.parte})`;
+  const q = $("#quietos"), fora = l?.dispensados || [];
+  q.hidden = !fora.length; texto(q.querySelector("summary"), `Dispensados (${fora.length})`);
+  troca(q.querySelector("ul"), fora.map(x => cria("li", "linha falta", "", cria("b", "", x.nome), botao(x, false))));
+}
+function pintaVersao(v) {
+  const n = v?.nova; $("#nova").hidden = !n; texto($("#versao"), v ? "Versão " + v.atual : "");
+  if (n) { texto($("#nova h2"), `Versão ${n.versao} disponível`); troca($("#nova ul"), n.novidades.map(x => cria("li", "", x))); }
 }
 
 const CONTA = {conferindo: "Conferindo a conta do OpenSubtitles…", ligada: "OpenSubtitles ligado", limite: "OpenSubtitles: limite de hoje atingido, volta sozinho",
@@ -301,7 +346,7 @@ $("#programas").append(...PROGRAMAS.map(([n, porta, para]) => {
 for (const a of document.querySelectorAll("[data-porta]")) { a.href = endereco(a.dataset.porta); a.target = "_blank"; a.rel = "noreferrer"; }
 
 function pinta(e) {
-  pintaParados(e.parados); pintaDownloads(e.downloads); pintaLegendas(e.legendas, e.espera_procura); pintaConta(e.legendas);
+  pintaParados(e.parados); pintaDownloads(e.downloads); pintaLegendas(e.legendas, e.espera_procura); pintaConta(e.legendas); pintaVersao(e.versao);
   $("#fontes").hidden = e.fontes !== 0;
   const caidos = [];
   for (const a of $("#programas").children) {
@@ -350,6 +395,10 @@ $("#parados").addEventListener("click", ev => {
   const b = ev.target.closest("button"); if (!b) return;
   for (const x of b.parentNode.children) x.disabled = true;
   faz("importar", {id: b.dataset.id, opcao: +b.dataset.opcao, nome: b.dataset.nome});
+});
+$("#legendas").addEventListener("click", async ev => {
+  const b = ev.target.closest("button.quieto"); if (!b) return;
+  b.disabled = true; await faz("dispensar", {id: b.dataset.chave, sim: b.dataset.sim === "1"}); b.disabled = false;
 });
 $("#procurar").addEventListener("click", () => { procurei = Date.now(); $("#procurar").disabled = true; faz("procurar", {agora: true}); });
 async function mandaConta(corpo) {

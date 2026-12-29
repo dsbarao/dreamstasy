@@ -12,6 +12,7 @@ Com o projeto em `~/ds` e estes arquivos na pasta pessoal da máquina de teste:
 | `sudo python3 inicio.py` | a página inicial mostra tudo, sem chaves, e guarda um download com nome errado (depois de `pedido.py`) |
 | `python3 versao_antiga.py novo ds` | prepara uma versão 0.4 com programas mais antigos, para instalar antes |
 | `bash atualiza.sh ruim`, depois `bom` | a atualização com falha volta sozinha; a boa funciona e mantém tudo |
+| `sudo python3 novidade.py` | aviso de versão nova, download dela, pacote estragado recusado e legendas dispensadas (depois de `pedido.py`) |
 | `bash interrompe.sh` | Ctrl+C volta ao que era; fechar o terminal não atrapalha |
 | `sudo python3 legenda.py` | o Bazarr baixa legendas reais para filmes em domínio público (depois de `pedido.py`) |
 | `sudo python3 conta_legendas.py` | a conta opcional do OpenSubtitles é guardada, recusada quando errada e desligada, sem aparecer na tela nem nos registros (depois de `pedido.py`) |

@@ -27,6 +27,7 @@ class Mundo:
     def __init__(s, config, cheio=True):
         s.config, s.pedidos, s.ordens, s.ini, s.fontes, s.fora = config, [], [], time.time(), 2, set()
         s.baz = {"general": {"enabled_providers": ["subvault"]}, "opensubtitlescom": {"username": "", "password": ""}}; s.site = "Good"
+        s.nova = {"projeto": "", "versao": "99.0", "novidades": ["Um exemplo de novidade", "Outro exemplo"]}
         s.fila = {"radarr": [
             parado("D1", "Untitled.Blender.Movie.2021.1080p", PELO_ID, movieId=1, movie=FILMES[0]),
             parado("D2", "Big.Buck.Bunny.2008.1080p.WEB", "Movie title mismatch, automatic import is not possible. Manual Import required."),
@@ -53,6 +54,7 @@ class Mundo:
     def responde(s, nome, metodo, rota, q, corpo, cab):
         s.pedidos.append((nome, metodo, rota, q))
         if nome in s.fora: return 503, None
+        if rota == "/novidades.json": return 200, s.nova
         if nome == "jellyfin":
             if rota != "/Users/AuthenticateByName": return 200, {}
             certa, adm = CONTA.get(corpo["Username"], (None, 0))
@@ -73,6 +75,7 @@ class Mundo:
                 if s.baz["opensubtitlescom"]["password"] == "errada": s.site = "AuthenticationError"
                 return 200, {"data": []}
             if rota == "/api/providers": return 200, {"data": [{"name": n, "status": s.site if n == "opensubtitlescom" else "Good", "retry": "-"} for n in s.baz["general"]["enabled_providers"]]}
+            if rota == "/api/series": return 200, {"data": [{"sonarrSeriesId": 9, "title": "Pioneer One", "episodeFileCount": 6}]}
             return 200, {"/api/movies/wanted": {"data": s.filmes}, "/api/episodes/wanted": {"data": s.episodios}, "/api/system/settings": s.baz}[rota]
         r = rota[len("/api/v3/"):]
         if r == "queue": return 200, {"records": s.fila[nome]}
@@ -93,7 +96,7 @@ class Mundo:
 
     def liga(s):
         """Abre os programas de mentira e devolve o ambiente para a página."""
-        env = {"DS_CONFIG": s.config, "DS_PAGINA": RAIZ + "/pagina/inicio.html", "DS_ESCUTA": "127.0.0.1"}; s.servidores = []
+        env = {"DS_CONFIG": s.config, "DS_PAGINA": RAIZ + "/pagina/inicio.html", "DS_ESCUTA": "127.0.0.1", "DS_FONTE": "http://127.0.0.1:1"}; s.servidores = []
         for n in ("jellyfin", "radarr", "sonarr", "prowlarr", "bazarr", "qbittorrent", "seerr"):
             class H(http.server.BaseHTTPRequestHandler):
                 nome = n
@@ -106,6 +109,7 @@ class Mundo:
                 do_POST = do_PATCH = do_GET
             x = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H); s.servidores.append(x)
             threading.Thread(target=x.serve_forever, kwargs={"poll_interval": .05}, daemon=True).start()
+            if n == "seerr": env["DS_FONTE"] = f"http://127.0.0.1:{x.server_port}"
             env[f"DS_URL_{n.upper()}"] = f"http://127.0.0.1:{x.server_port}"
         return env
 

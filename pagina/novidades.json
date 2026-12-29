@@ -1,0 +1,10 @@
+{
+  "projeto": "",
+  "versao": "0.6",
+  "novidades": [
+    "A página inicial avisa quando há versão nova",
+    "Dispensar da lista os vídeos que você não quer legendar",
+    "Quantos episódios de cada série já têm legenda",
+    "Nomes de downloads fáceis de ler"
+  ]
+}

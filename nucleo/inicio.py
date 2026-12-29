@@ -13,7 +13,9 @@ DESCANSO = 60               # sem ninguem olhando, para de perguntar aos program
 REPETE = 600                # intervalo minimo entre duas procuras de legenda
 trava, entrada = threading.Lock(), threading.Lock()
 olhando = threading.Event()
-estado = {"downloads": None, "legendas": None, "disco": None, "fontes": None, "programas": {}}
+estado = {"downloads": None, "legendas": None, "disco": None, "fontes": None, "programas": {}, "versao": None}
+NOVIDADES = os.path.join(os.path.dirname(PAGINA), "novidades.json")
+GUARDA = os.path.join(prepara.CONFIG, "inicio", "dispensados.json")
 sessoes, erradas = {}, {}   # resumo do cookie -> ultimo uso; endereco -> (quantas, quando)
 ultimo_olhar = 0.0
 procurou = 0.0
@@ -69,13 +71,80 @@ def falta_legenda():
     return filmes, series
 
 
-def olha_legendas():
+def dispensados():
+    try:
+        with open(GUARDA, encoding="utf-8") as f:
+            return dict(json.load(f))
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def pendentes():
+    """(filmes, series, dispensados): os dispensados que ainda estao sem legenda nao contam como falta."""
     filmes, series = falta_legenda()
-    lista = [{"nome": x["title"], "detalhe": ""} for x in filmes]
-    lista += [{"nome": s["nome"], "detalhe": f"{s['n']} episódio{'s' if s['n'] > 1 else ''}"} for s in series.values()]
-    estado["legendas"] = {"total": len(filmes) + sum(s["n"] for s in series.values()), "lista": lista[:30],
+    fora, quietos = dispensados(), []
+    for i, nome in [(f"filme-{x['radarrId']}", x["title"]) for x in filmes] + [(f"serie-{k}", s["nome"]) for k, s in series.items()]:
+        if fora.get(i) == nome:
+            quietos.append({"id": i, "nome": nome})
+    ids = {x["id"] for x in quietos}
+    return [x for x in filmes if f"filme-{x['radarrId']}" not in ids], {k: s for k, s in series.items() if f"serie-{k}" not in ids}, quietos
+
+
+def olha_legendas():
+    filmes, series, quietos = pendentes()
+    arquivos = {x["sonarrSeriesId"]: x.get("episodeFileCount") or 0 for x in c.baz("series?start=0&length=-1")["data"]} if series else {}
+    lista = [{"id": f"filme-{x['radarrId']}", "nome": x["title"]} for x in filmes]
+    for k, s in series.items():
+        total = max(arquivos.get(k, 0), s["n"])
+        lista.append({"id": f"serie-{k}", "nome": s["nome"], "com": total - s["n"], "de": total})
+    estado["legendas"] = {"total": len(filmes) + sum(s["n"] for s in series.values()), "lista": lista[:30], "dispensados": quietos[:100],
                           "sites": bool(c.baz("system/settings")["general"].get("enabled_providers")), "conta": conta()}
     return 2 if conferindo else 10 if time.time() - procurou < 120 else 30
+
+
+def dispensa(i, sim):
+    """Tira da lista, ou devolve, um filme ou serie que esta na tela agora."""
+    with trava:
+        l = estado["legendas"] or {}
+        nome = next((x["nome"] for x in l.get("lista" if sim else "dispensados") or [] if x["id"] == i), None)
+        if nome is None:
+            return False
+        fora = dispensados()
+        fora.pop(i, None)
+        if sim:
+            fora[i] = nome
+        os.makedirs(os.path.dirname(GUARDA), exist_ok=True)
+        with open(GUARDA + ".novo", "w", encoding="utf-8") as f:
+            json.dump(fora, f, ensure_ascii=False)
+        os.replace(GUARDA + ".novo", GUARDA)
+    try:
+        olha_legendas()
+    except (c.Falha, KeyError, TypeError, AttributeError):
+        pass  # ja esta guardado; a tela muda na proxima olhada
+    return True
+
+
+NUMERO = re.compile(r"\d{1,4}(\.\d{1,4}){1,3}")
+
+
+def olha_novidades():
+    """Uma vez por dia, com alguem olhando, le o arquivo publico da versao mais nova. Nao manda nada sobre a pessoa nem sobre a maquina."""
+    with open(NOVIDADES, encoding="utf-8") as f:
+        d = json.load(f)
+    atual, projeto = d["versao"], d.get("projeto") or ""
+    estado["versao"] = dict(estado["versao"] or {"nova": None}, atual=atual)
+    onde = os.environ.get("DS_FONTE") or (re.fullmatch(r"[\w.-]+/[\w.-]+", projeto) and f"https://raw.githubusercontent.com/{projeto}/principal/pagina")
+    if not onde:
+        return 86400
+    try:
+        n = c.certo(c.pede(onde + "/novidades.json", tempo=20))
+        ordem = lambda v: [int(x) for x in v.split(".")]
+        v = n["versao"]
+        nova = {"versao": v, "novidades": [str(x)[:200] for x in n["novidades"][:8]]} if NUMERO.fullmatch(v) and ordem(v) > ordem(atual) else None
+    except (c.Falha, KeyError, TypeError, ValueError, AttributeError):
+        return 3600  # sem internet, por exemplo: fica o que ja se sabia
+    estado["versao"] = {"atual": atual, "nova": nova}
+    return 86400
 
 
 def olha_maquina():
@@ -101,7 +170,7 @@ def procura_legendas():
             return False
         antes, procurou = procurou, time.time()
     try:
-        filmes, series = falta_legenda()
+        filmes, series, _ = pendentes()
         for tipo, chave, ids in (("movies", "radarrid", [x["radarrId"] for x in filmes]), ("series", "seriesid", list(series))):
             for i in ids[:50]:
                 c.certo(c.pede(f"{c.BASES['bazarr']}/api/{tipo}?" + urllib.parse.urlencode({chave: i, "action": "search-missing"}), "PATCH",
@@ -186,7 +255,7 @@ def vigia(nome, olha):
             continue
         try:
             espera, falhas = olha(), 0
-        except (c.Falha, KeyError, TypeError, ValueError, AttributeError):
+        except (c.Falha, KeyError, TypeError, ValueError, AttributeError, OSError):
             falhas += 1
             espera = 5
             if falhas == 3 and nome in estado:  # reiniciar leva alguns segundos; so depois disso a tela avisa
@@ -287,7 +356,7 @@ class Inicio(BaseHTTPRequestHandler):
 
     def do_POST(self):
         # outro site nao consegue mandar este cabecalho
-        if self.path not in ("/entrar", "/sair", "/importar", "/procurar", "/conta") or self.headers.get("X-Dreamstasy") != "1":
+        if self.path not in ("/entrar", "/sair", "/importar", "/procurar", "/conta", "/dispensar") or self.headers.get("X-Dreamstasy") != "1":
             return self.fala(404, {})
         try:
             n = int(self.headers.get("Content-Length", ""))
@@ -314,6 +383,14 @@ class Inicio(BaseHTTPRequestHandler):
         if self.path == "/importar":
             ok = parados.pede_importar(d.get("id"), d.get("opcao"), d.get("nome"))
             return self.fala(200 if ok else 409, {} if ok else {"erro": "Isto mudou. Veja a lista de novo."})
+        if self.path == "/dispensar":
+            if not isinstance(d.get("id"), str) or type(d.get("sim")) is not bool:
+                return self.fala(400, {"erro": "O pedido chegou incompleto."})
+            try:
+                ok = dispensa(d["id"], d["sim"])
+            except OSError:
+                return self.fala(503, {"erro": "Não consegui guardar a escolha. Veja se o disco está cheio."})
+            return self.fala(200 if ok else 409, {} if ok else {"erro": "Isto mudou. Veja a lista de novo."})
         if self.path == "/conta":
             u, s = d.get("usuario"), d.get("senha")
             if d.get("desligar") is True:
@@ -332,7 +409,7 @@ class Inicio(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     HTML, REGRA = carrega()
-    for nome, olha in (("downloads", olha_downloads), ("legendas", olha_legendas), ("maquina", olha_maquina),
+    for nome, olha in (("downloads", olha_downloads), ("legendas", olha_legendas), ("maquina", olha_maquina), ("versao", olha_novidades),
                        ("radarr", lambda: olha_parados("radarr")), ("sonarr", lambda: olha_parados("sonarr"))):
         threading.Thread(target=vigia, args=(nome, olha), daemon=True).start()
     ThreadingHTTPServer.daemon_threads = True

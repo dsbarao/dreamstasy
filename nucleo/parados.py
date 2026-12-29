@@ -68,6 +68,7 @@ def filme(q, arqs):
         try:
             r = c.arr("radarr", "/manualimport", "POST", [{**{k: a.get(k) for k in COMUNS}, "id": a.get("id", 0), "movieId": m["id"]}])[0]
         except c.Falha:
+            na_fila("radarr")  # se ele caiu, para aqui e tenta de novo; o que ja estava na tela continua
             # nome que ele nao entende, como um sem ano: a conferencia da erro, mas a importacao funciona
             r, det = dict(a), "O Radarr não conseguiu conferir o conteúdo; confirme só se tiver certeza"
             if m.get("hasFile"):
@@ -129,15 +130,18 @@ def olha(prog):
         if velho and velho["marca"] == marca and agora - velho["olhado"] < 600:
             novos[id_] = velho
             continue
+        erro = ""
         try:
             arqs = busca(prog, "manualimport", downloadId=did, filterExistingFiles="true") or []
             ops, recusas = (filme if prog == "radarr" else serie)(q, arqs)
-        except (c.Falha, KeyError, TypeError, ValueError, AttributeError):  # um item ruim nao esconde os outros
-            ops, recusas = [], []
+        except (c.Falha, KeyError, TypeError, ValueError, AttributeError) as x:  # um item ruim nao esconde os outros
+            na_fila(prog)  # caiu o programa inteiro, e nao so este item? entao nada muda na tela
+            ops, recusas, erro = [], [], f"O {c.NOME[prog]} deu erro ao examinar este arquivo. Tento de novo sozinho"
+            olhado = agora if str(x) == "sem resposta" else agora - 540  # o que demorou demais espera mais
         if any(m and not n for m, n in (motivo([t]) for t in textos)):  # a fila ja diz que o problema e outro
             ops, recusas = [], recusas or textos
-        novos[id_] = {"marca": marca, "olhado": agora, "prog": prog, "did": did, "opcoes": ops, "situacao": "parado", "aviso": "",
-                      "motivo": motivo(recusas or textos)[0] or motivo(textos)[0] or "O programa não conseguiu guardar sozinho",
+        novos[id_] = {"marca": marca, "olhado": olhado if erro else agora, "prog": prog, "did": did, "opcoes": ops, "situacao": "parado", "aviso": "",
+                      "motivo": erro or motivo(recusas or textos)[0] or motivo(textos)[0] or "O programa não conseguiu guardar sozinho",
                       "nome": str(q.get("title") or "?")[:200]}
     with trava:
         for k in [k for k, v in itens.items() if v["prog"] == prog and k not in novos and v["situacao"] != "importando"]:

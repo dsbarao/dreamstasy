@@ -33,7 +33,7 @@ Fica em `http://ENDERECO-DO-SERVIDOR:7777`, com o mesmo usuário e senha. Só en
 
 - **Precisa de você:** downloads que terminaram mas não entraram na biblioteca, com o motivo. Se o problema é só o nome, um clique guarda com o título certo.
 - **Downloads:** porcentagem, velocidade e tempo que falta.
-- **Legendas que faltam:** com um botão para procurar na hora.
+- **Legendas que faltam:** quantos episódios já têm, um botão para procurar na hora e outro para dispensar o que você não quer legendar.
 - **Programas:** avisa se algum parou.
 
 ## Trocar a senha
@@ -46,13 +46,13 @@ Abre a mesma página e troca nos 7 programas de uma vez. Não é preciso saber a
 
 ## Atualizar
 
-Baixe a versão nova e, de dentro da pasta dela:
+A página inicial avisa quando há versão nova. Para atualizar:
 
 ```bash
-sudo bash instalar.sh --atualizar
+sudo bash /opt/dreamstasy/instalar.sh --atualizar
 ```
 
-Ele guarda uma cópia, liga a versão nova e testa tudo. **Se algo falhar, volta sozinho à versão de antes.** Se a luz cair no meio, rode de novo: ele primeiro volta, depois continua.
+Ele baixa a versão nova, guarda uma cópia, liga a versão nova e testa tudo. **Se algo falhar, volta sozinho à versão de antes.** Se a luz cair no meio, rode de novo: ele primeiro volta, depois continua.
 
 ## Cópia de segurança
 
@@ -81,7 +81,7 @@ Os vídeos nunca são apagados.
 - As chaves entre os programas são criadas na sua máquina e não aparecem na tela.
 - A página de instalação roda sem poder de administrador, só aceita quem tem o código do endereço e fecha sozinha no fim. A senha passa pela sua rede sem criptografia, como no uso normal desses programas: instale em uma rede de confiança.
 - A página inicial lê as chaves de quatro programas na própria máquina e não as mostra. Ela não consegue alterar os arquivos deles.
-- O instalador não abre portas no roteador e não envia dados sobre você.
+- O instalador não abre portas no roteador e não envia dados sobre você. Uma vez por dia, com a página inicial aberta, ela lê no GitHub o número da versão mais nova.
 - Legendas vêm de sites que não pedem conta. Para séries há português; para filmes, quase só inglês. Para filmes em português, ligue na página inicial a sua conta gratuita do [OpenSubtitles](https://www.opensubtitles.com/). É opcional; a senha dela fica guardada no Bazarr, na sua máquina, e entra na cópia de segurança.
 - Nenhuma fonte de busca vem pronta. Adicione só as que você tem direito de usar.
 - Ao baixar por torrent, você também envia o arquivo a outras pessoas e responde pelo que compartilha.
@@ -97,5 +97,13 @@ Para ver as páginas sem instalar nada: `python3 testes/demo_pagina.py` (instala
 Os testes com os programas reais estão em [testes/real](testes/real/LEIA-ME.md).
 
 `ferramentas/barreira.py` impede que dados pessoais e segredos entrem no projeto. Ative com `git config core.hooksPath ferramentas/ganchos` e aponte `dreamstasy.listapessoal` para uma lista sua, fora do projeto.
+
+### Lançar uma versão
+
+1. Mude o número em `versao` e em `pagina/novidades.json`, e escreva ali as novidades.
+2. Rode os testes, os simulados e os reais.
+3. Envie a marca `vNÚMERO` **antes** do ramo `principal`: o aviso aparece quando o `novidades.json` novo chega ao ramo, e o pacote já precisa existir.
+
+O campo `projeto` do `novidades.json` diz onde procurar, no formato `dono/dreamstasy`. Vazio, nada é procurado.
 
 Licença MIT. Os programas instalados têm as próprias licenças. Os projetos [jelly-stack](https://github.com/VitorMartinsAlves/jelly-stack) e [arrstack](https://github.com/LavX/arrstack) ajudaram na pesquisa.

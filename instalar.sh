@@ -4,7 +4,7 @@
 #   sudo bash instalar.sh --terminal   instala por aqui mesmo; pode rodar de novo com a mesma senha
 #   sudo bash instalar.sh --entrada    igual, lendo usuário e senha da entrada (duas linhas)
 #   sudo bash instalar.sh --senha      abre a página de trocar a senha (também aceita --terminal ou --entrada depois)
-#   sudo bash instalar.sh --atualizar  rode de dentro da pasta da versão nova; se algo falhar, volta sozinho à de antes
+#   sudo bash /opt/dreamstasy/instalar.sh --atualizar  baixa a versão nova e troca; se algo falhar, volta sozinho à de antes
 #   sudo bash instalar.sh --copiar [pasta]      guarda logins e ajustes em um arquivo
 #   sudo bash instalar.sh --restaurar arquivo   volta a uma cópia, nesta máquina ou em outra
 #   sudo bash instalar.sh --conferir   só vê se a máquina serve
@@ -83,6 +83,30 @@ if [ -z "$modo$jeito" ] || [ "$modo$jeito" = --senha ]; then
     echo "Tente de novo pela página."
   done
   para "a página fechou antes de terminar. Rode de novo."
+fi
+
+# Atualizar a partir da instalação: baixa a versão nova e entrega o trabalho ao instalador dela
+pega() { if command -v curl >/dev/null; then curl -fsSL --retry 2 --connect-timeout 20 -o "$2" "$1"; else wget -q -T 20 -O "$2" "$1"; fi; }
+le_json() { sed -n "s/^ *\"$1\": *\"\([^\"]*\)\".*/\1/p" "$2" | head -1; }
+if [ "$modo" = --atualizar ] && [ "$aqui" = "$casa" ] && [ -z "${DS_SOLTO:-}" ] && [ -f "$casa/instalado" ]; then
+  [ ! -f "$casa/atualizando" ] || bash "$0" --voltar || exit 1
+  projeto=$(le_json projeto "$casa/pagina/novidades.json")
+  if [ -n "${DREAMSTASY_FONTE:-}" ]; then fonte=$DREAMSTASY_FONTE # só para testes
+  elif [[ $projeto =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then fonte=https://raw.githubusercontent.com/$projeto/principal/pagina
+  else para "esta versão não sabe onde buscar a nova. Baixe-a e rode este comando de dentro da pasta dela."; fi
+  nova=$casa/nova; rm -rf "$nova"; mkdir -m 700 "$nova"; trap 'rm -rf "$nova"' EXIT
+  pega "$fonte/novidades.json" "$nova/novidades.json" || para "não consegui ver se há versão nova. Confira a internet e tente de novo."
+  v=$(le_json versao "$nova/novidades.json"); tem=$(cat "$casa/versao")
+  [[ $v =~ ^[0-9]{1,4}(\.[0-9]{1,4}){1,3}$ ]] || para "a resposta sobre a versão nova veio estranha. Nada foi alterado."
+  if [ "$v" = "$tem" ] || [ "$(printf '%s\n%s\n' "$tem" "$v" | sort -V | tail -1)" = "$tem" ]; then echo "Você já está na versão mais nova ($tem)."; exit 0; fi
+  echo "Baixando o Dreamstasy $v"
+  if [ -n "${DREAMSTASY_FONTE:-}" ]; then pacote=$fonte/v$v.tar.gz; else pacote=https://github.com/$projeto/archive/refs/tags/v$v.tar.gz; fi
+  pega "$pacote" "$nova/pacote.tar.gz" || para "o download não terminou. Nada foi alterado."
+  mkdir "$nova/v"; tar -C "$nova/v" --strip-components=1 --no-same-owner -xzf "$nova/pacote.tar.gz" 2>/dev/null || para "o arquivo baixado veio com defeito. Nada foi alterado."
+  [ "$(cat "$nova/v/versao" 2>/dev/null)" = "$v" ] && [ -f "$nova/v/instalar.sh" ] || para "o arquivo baixado não é a versão $v. Nada foi alterado."
+  trap 'rm -rf "$nova"' EXIT; trap : INT TERM # quem cuida do Ctrl+C é o instalador novo
+  c=0; bash "$nova/v/instalar.sh" --atualizar || c=$?
+  exit "$c"
 fi
 
 registro=/var/log/dreamstasy-manutencao.log
@@ -253,9 +277,14 @@ poe_arquivos() {
   rm -rf "$casa/nucleo" "$casa/pagina"
   install -d "$casa/nucleo" "$casa/pagina"
   install -m 644 "$aqui"/nucleo/*.py "$casa/nucleo/"
-  install -m 644 "$aqui/pagina/pagina.py" "$aqui"/pagina/*.html "$casa/pagina/"
+  install -m 644 "$aqui/pagina/pagina.py" "$aqui"/pagina/*.html "$aqui/pagina/novidades.json" "$casa/pagina/"
   install -m 644 "$aqui/compose.yaml" "$aqui/versao" "$casa/"
   install -m 755 "$aqui/instalar.sh" "$casa/"
+}
+poe_config() {
+  local p
+  install -d -o dreamstasy -g dreamstasy -m 700 "$casa/config"
+  for p in jellyfin seerr radarr sonarr prowlarr bazarr qbittorrent inicio; do install -d -o dreamstasy -g dreamstasy -m 700 "$casa/config/$p"; done
 }
 poe_pastas() { # pasta dos vídeos
   [ -d "$1" ] || install -d -o dreamstasy -g dreamstasy -m 2775 "$1"
@@ -348,7 +377,7 @@ if [ "$modo" = --atualizar ]; then
   desliga; guarda antes-de-atualizar; echo "$copia" > "$marca"; sync "$marca"
   echo "4/4 Ligando a versão nova e testando tudo (até 10 minutos)"
   velhas=$(imagens < "$casa/compose.yaml")
-  poe_arquivos
+  poe_arquivos; poe_config
   liga_tudo || para "a versão nova não ligou."
   prova || para "a versão nova não passou no teste."
   echo "$para_a" > "$casa/instalado"; rm -f "$marca"; desligado=""; trap - EXIT
@@ -384,8 +413,7 @@ poe_usuario
 fuso=$(readlink -f /etc/localtime | sed -n 's#.*/zoneinfo/##p')
 poe_arquivos
 poe_ajustes "$dados" "$fuso"
-install -d -o dreamstasy -g dreamstasy -m 700 "$casa/config"
-for p in jellyfin seerr radarr sonarr prowlarr bazarr qbittorrent; do install -d -o dreamstasy -g dreamstasy -m 700 "$casa/config/$p"; done
+poe_config
 poe_pastas "$dados"
 
 echo "4/5 Baixando e ligando os programas (cerca de 1,5 GB na primeira vez)"

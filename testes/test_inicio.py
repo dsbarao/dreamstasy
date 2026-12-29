@@ -50,7 +50,7 @@ class Inicio(unittest.TestCase):
     def test_sem_entrar_nada_aparece(self):
         for c in ("", "dreamstasy=", "dreamstasy=errado", 'a=";;b', "dreamstasy=" + "0" * 64):
             self.cookie = c; self.assertEqual(self.pede("/situacao")[0], 401, c)
-            for x in ("/importar", "/procurar", "/conta", "/sair"): self.assertEqual(self.pede(x, {"a": 1})[0], 401)
+            for x in ("/importar", "/procurar", "/conta", "/dispensar", "/sair"): self.assertEqual(self.pede(x, {"a": 1})[0], 401)
         self.assertEqual([p for p in self.m.pedidos if p[0] != "jellyfin"], [])
 
     def test_entrar_e_sair(self):
@@ -90,7 +90,7 @@ class Inicio(unittest.TestCase):
         self.assertEqual({k: [o["nome"] for o in v["opcoes"]] for k, v in d.items()},
                          {"D1": ["Sprite Fright (2021)"], "D2": ["Big Buck Bunny (2008)", "Big Buck Bunny Returns (2009)"], "D3": [], "D7": ["Agent 327 (2017)"], "D8": [], "D9": [], "DA": ["Big Buck Bunny (2008)"], "DB": [], "S1": ["Pioneer One (2010)"]})
         self.assertIn("amostra", d["D3"]["motivo"]); self.assertIn("mais de um", d["D8"]["motivo"]); self.assertEqual(d["S1"]["opcoes"][0]["detalhe"], "2 episódios; 1 arquivo fica de fora")
-        self.assertIn("não conseguiu conferir", d["DA"]["opcoes"][0]["detalhe"]); self.assertIn("igual ou melhor", d["DB"]["motivo"])
+        self.assertIn("não conseguiu conferir", d["DA"]["opcoes"][0]["detalhe"]); self.assertIn("igual ou melhor", d["DB"]["motivo"]); self.assertIn("deu erro", d["D9"]["motivo"])
         imp = lambda i, n, nome: self.pede("/importar", {"id": i, "opcao": n, "nome": nome})[0]; bom = "Sprite Fright (2021)"
         for x in (("radarr-d1", 0, "Outro (1999)"), ("radarr-d1", 5, bom), ("radarr-d1", -1, bom), ("radarr-d1", True, bom), ("radarr-d3", 0, bom), ("nada", 0, bom), ([], 0, bom)): self.assertEqual(imp(*x), 409, x)
         self.assertEqual(self.m.ordens, [])
@@ -106,6 +106,27 @@ class Inicio(unittest.TestCase):
         self.assertEqual([(p[2], p[3]) for p in self.m.pedidos if p[1] == "PATCH"],
                          [("/api/movies", {"radarrid": "5", "action": "search-missing"}), ("/api/series", {"seriesid": "9", "action": "search-missing"})])
         self.assertGreater(self.ve()["espera_procura"], 590)
+
+    def test_dispensar(self):
+        self.entra(); l = lambda: self.ve()["legendas"]; e = self.espera(l)
+        self.assertEqual(e["lista"], [{"id": "filme-5", "nome": "Sintel"}, {"id": "serie-9", "nome": "Pioneer One", "com": 3, "de": 6}])
+        d = lambda i, sim=True: self.pede("/dispensar", {"id": i, "sim": sim})[0]
+        self.assertEqual([d("filme-6"), d("x"), d("filme-5", False), d(5), d("filme-5", 1)], [409, 409, 409, 400, 400])
+        self.assertEqual([d("serie-9"), d("serie-9")], [200, 409]); e = l()
+        self.assertEqual((e["total"], [x["id"] for x in e["lista"]], e["dispensados"]), (1, ["filme-5"], [{"id": "serie-9", "nome": "Pioneer One"}]))
+        self.assertEqual(self.pede("/procurar", {"a": 1})[0], 200); self.assertEqual([p[2] for p in self.m.pedidos if p[1] == "PATCH"], ["/api/movies"])
+        self.assertEqual(d("serie-9", False), 200); self.assertEqual((l()["total"], l()["dispensados"]), (4, []))
+        self.m.fora.add("bazarr"); self.assertEqual(d("filme-5"), 200); self.m.fora.clear(); self.espera(lambda: l().get("dispensados"))
+
+    def test_avisa_versao_nova(self):
+        self.entra(); v = self.espera(lambda: (lambda v: v if v and v["nova"] else None)(self.ve()["versao"]))
+        n = json.load(open(RAIZ + "/pagina/novidades.json")); self.assertEqual(n["versao"], open(RAIZ + "/versao").read().strip())
+        self.assertEqual((v["atual"], v["nova"]), (n["versao"], {"versao": "99.0", "novidades": ["Um exemplo de novidade", "Outro exemplo"]}))
+        p = [x for x in self.m.pedidos if x[2] == "/novidades.json"]; self.assertEqual([x[1:] for x in p], [("GET", "/novidades.json", {})])
+
+    def test_programa_que_cai_nao_apaga_o_que_foi_achado(self):
+        self.entra(); self.espera(lambda: len(self.parados()) == 9); self.m.fora.add("radarr"); time.sleep(1.5)
+        self.assertEqual(self.parados()["D1"]["opcoes"][0]["nome"], "Sprite Fright (2021)"); self.m.fora.clear()
 
     def test_conta_de_legendas(self):
         self.entra(); conta = lambda: self.ve()["legendas"]["conta"]; b = self.m.baz; mil = "Do site 9"
