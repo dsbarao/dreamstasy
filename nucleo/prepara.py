@@ -6,6 +6,13 @@ CONFIG = os.environ.get("DS_CONFIG", "/config")
 DADOS = os.environ.get("DS_DADOS", "/dados")
 PORTAS = {"radarr": 7878, "prowlarr": 9696}
 PASTAS = ("downloads", "downloads/incompletos", "biblioteca", "biblioteca/filmes")
+# O Jellyfin ignora uma biblioteca vazia e nao veria o primeiro filme: este arquivo evita isso.
+AVISO = """Coloque aqui os seus filmes, cada um na propria pasta:
+
+    Nome do Filme (2010)/Nome do Filme (2010).mkv
+
+Os filmes pedidos no Radarr chegam sozinhos. Mantenha este arquivo aqui.
+"""
 QBIT = "qbittorrent/qBittorrent/qBittorrent.conf"
 
 ARR = """<Config>
@@ -78,6 +85,10 @@ def le_chave(programa, config=None):
 def main():
     for p in PASTAS:
         os.makedirs(os.path.join(DADOS, p), exist_ok=True)
+    aviso = os.path.join(DADOS, "biblioteca/filmes/LEIA-ME.txt")
+    if not os.path.exists(aviso):
+        with open(aviso, "w", encoding="utf-8") as f:
+            f.write(AVISO)
     os.umask(0o077)  # daqui em diante, tudo guarda chave: so o dono le, inclusive as pastas do meio
     os.makedirs(os.path.join(CONFIG, "jellyfin"), mode=0o700, exist_ok=True)
     for nome, porta in PORTAS.items():

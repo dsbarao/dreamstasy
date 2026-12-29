@@ -2,7 +2,7 @@
 
 Um servidor de filmes que se instala sozinho: você escolhe **um usuário e uma senha**, e os programas já ficam ligados um no outro.
 
-> **Em construção.** Esta é a primeira etapa. Os testes atuais usam programas simulados; ainda falta provar em uma máquina limpa.
+> **Em construção.** Esta é a primeira etapa, já provada em um Debian 13 limpo. Séries, pedidos, legendas e a página de instalação ainda virão.
 
 | Programa | Para quê |
 |---|---|
@@ -41,6 +41,8 @@ Os vídeos nunca são apagados.
 ```bash
 python3 -m unittest discover -s testes
 ```
+
+Os testes com os programas reais estão em [testes/real](testes/real/LEIA-ME.md).
 
 `ferramentas/barreira.py` impede que dados pessoais e segredos entrem no projeto. Ative com `git config core.hooksPath ferramentas/ganchos` e aponte `dreamstasy.listapessoal` para uma lista sua, fora do projeto.
 

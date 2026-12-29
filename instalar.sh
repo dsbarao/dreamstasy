@@ -107,8 +107,8 @@ done
 
 echo "4/5 Baixando e ligando os programas (cerca de 1 GB na primeira vez)"
 for n in 1 2 3; do
-  ! dc --profile configura pull --quiet || break
-  [ "$n" -lt 3 ] || para "o download nao terminou. Rode de novo para continuar."
+  ! dc --profile configura pull --quiet 2>"$casa/ultimo-erro.log" || break
+  [ "$n" -lt 3 ] || para "o download nao terminou. Rode de novo para continuar. Detalhes em $casa/ultimo-erro.log"
   sleep 5
 done
 if ! dc up -d --quiet-pull 2>"$casa/ultimo-erro.log"; then
@@ -118,7 +118,7 @@ fi
 rm -f "$casa/ultimo-erro.log"
 
 echo "5/5 Criando os logins e ligando um programa no outro"
-if ! printf '%s\n%s\n' "$usuario" "$senha" | dc --profile configura run --rm -T --no-deps configura; then
+if ! printf '%s\n%s\n' "$usuario" "$senha" | dc --progress quiet --profile configura run --rm -T --no-deps configura; then
   para "o que deu certo ficou guardado. Rode de novo com o mesmo usuario e senha."
 fi
 unset senha

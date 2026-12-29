@@ -34,11 +34,13 @@ class Simulado(http.server.BaseHTTPRequestHandler):
         c, k = self.c, (self.command, self.c)
         cab = self.headers.get("Authorization") or ""
         assert cab.startswith("MediaBrowser ") or c == "/System/Info/Public"
-        dentro = 'Token="tok"' in cab
+        aparelho = (re.search(r'DeviceId="([^"]+)"', cab) or [0, ""])[1]
+        dentro = m["passe"].get(aparelho) and f'Token="{m["passe"][aparelho]}"' in cab
         if c == "/System/Info/Public": return self.fala(200, {"StartupWizardCompleted": m["pronto"]})
         if c == "/Users/AuthenticateByName":
             if m["conta"] and m["conta"] == (self.d["Username"], self.d["Pw"]):
-                return self.fala(200, {"AccessToken": "tok", "User": {"Policy": {"IsAdministrator": True}}})
+                m["passe"][aparelho] = f"tok{len(m['pedidos'])}"  # o login novo cancela o anterior do mesmo aparelho
+                return self.fala(200, {"AccessToken": m["passe"][aparelho], "User": {"Policy": {"IsAdministrator": True}}})
             return self.fala(401)
         if c.startswith("/Startup/"):
             if m["pronto"]: return self.fala(401)
@@ -54,7 +56,7 @@ class Simulado(http.server.BaseHTTPRequestHandler):
         if k == ("POST", "/Library/VirtualFolders"): m["bib"].append({"Name": self.q["name"], "Locations": [self.q["paths"]]}); return self.fala(204)
         if k == ("GET", "/Auth/Keys"): return self.fala(200, {"Items": m["chaves"]})
         if k == ("POST", "/Auth/Keys"): m["chaves"].append({"AppName": self.q["app"], "AccessToken": CHAVE_JF}); return self.fala(204)
-        self.fala(204 if c == "/Sessions/Logout" else 404)
+        self.fala(204 if c in ("/Sessions/Logout", "/Library/Refresh") else 404)
 
     def arr(self, m):
         if self.c == "/ping": return self.fala(200, {"status": "OK"})
@@ -101,7 +103,7 @@ class Nucleo(unittest.TestCase):
         base = {"pedidos": [], "conta": None, "config": self.config}
         host = ("host", "port", "apiKey")
         self.m = {
-            "jellyfin": {"tipo": "jellyfin", "pronto": False, "existe": False, "bib": [], "chaves": []},
+            "jellyfin": {"tipo": "jellyfin", "pronto": False, "existe": False, "bib": [], "chaves": [], "passe": {}},
             "radarr": {"tipo": "arr", "nome": "radarr", "itens": {"rootfolder": [], "downloadclient": [], "notification": []},
                        "modelos": {"downloadclient": [modelo("QBittorrent", *host, "username", "password", "movieCategory")],
                                    "notification": [modelo("MediaBrowser", *host, "updateLibrary", "notify")]},
@@ -141,7 +143,8 @@ class Nucleo(unittest.TestCase):
         r = self.configura(); self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(estado, json.dumps([self.m["radarr"]["itens"], self.m["prowlarr"]["itens"], self.m["jellyfin"]["bib"], self.m["jellyfin"]["chaves"]]))
         self.assertEqual(sum(p == ("PUT", "/api/v3/config/host/1") for p in self.m["radarr"]["pedidos"]), 1)
-        self.assertEqual(os.listdir(self.dados + "/biblioteca/filmes"), [])
+        self.assertEqual(os.listdir(self.dados + "/biblioteca/filmes"), ["LEIA-ME.txt"])
+        self.assertIn(("POST", "/Library/Refresh"), self.m["jellyfin"]["pedidos"])
 
     def test_outra_senha_nao_troca_nada(self):
         self.configura(); r = self.configura(s="outra senha longa")

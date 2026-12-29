@@ -74,8 +74,8 @@ def arr(nome, caminho, metodo="GET", corpo=None):
     return certo(pede(BASES[nome] + API[nome] + caminho, metodo, corpo, {"X-Api-Key": chave}, tempo=120))
 
 
-def jelly(caminho, metodo="GET", corpo=None, token=""):
-    cab = 'MediaBrowser Client="Dreamstasy", Device="Instalador", DeviceId="dreamstasy-instalador", Version="1"'
+def jelly(caminho, metodo="GET", corpo=None, token="", aparelho="instalador"):
+    cab = f'MediaBrowser Client="Dreamstasy", Device="Dreamstasy", DeviceId="dreamstasy-{aparelho}", Version="1"'
     return pede(BASES["jellyfin"] + caminho, metodo, corpo, {"Authorization": cab + (f', Token="{token}"' if token else "")})
 
 
@@ -97,13 +97,21 @@ def espera_todos():
 
 # ---- logins ----
 
-def entra_jellyfin(u, s):
-    cod, _, d = jelly("/Users/AuthenticateByName", "POST", {"Username": u, "Pw": s})
+def entra_jellyfin(u, s, aparelho="instalador"):
+    # um novo login do mesmo aparelho cancela o anterior: por isso a prova usa outro
+    cod, _, d = jelly("/Users/AuthenticateByName", "POST", {"Username": u, "Pw": s}, aparelho=aparelho)
     if cod == 200 and d and d.get("AccessToken"):
         return d
     if cod == 401:
         return None
     raise Falha(f"resposta inesperada ao entrar (codigo {cod})")
+
+
+def prova_jellyfin(u, s):
+    d = entra_jellyfin(u, s, "prova")
+    if d:
+        jelly("/Sessions/Logout", "POST", token=d["AccessToken"], aparelho="prova")
+    return d is not None
 
 
 def login_jellyfin(u, s):
@@ -157,7 +165,7 @@ def login_qbit(u, s):
                    {"Authorization": "Bearer " + (prepara.le_chave("qbittorrent") or "")}, forma=True))
 
 
-ENTRA = {"jellyfin": lambda u, s: entra_jellyfin(u, s) is not None, "qbittorrent": entra_qbit,
+ENTRA = {"jellyfin": prova_jellyfin, "qbittorrent": entra_qbit,
          "radarr": lambda u, s: entra_arr("radarr", u, s), "prowlarr": lambda u, s: entra_arr("prowlarr", u, s)}
 
 
@@ -201,6 +209,7 @@ def biblioteca(token):
         pastas = certo(jelly("/Library/VirtualFolders", token=token))
     if not any(FILMES in (p.get("Locations") or []) for p in pastas):
         raise Falha("a biblioteca Filmes nao foi criada")
+    certo(jelly("/Library/Refresh", "POST", token=token))
 
 
 def chave_jellyfin(token):
