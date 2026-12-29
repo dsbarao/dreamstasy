@@ -60,6 +60,9 @@ class Simulado(http.server.BaseHTTPRequestHandler):
                 m["conta"] = (m["conta"][0], self.d["NewPw"]); m["passe"].clear(); return self.fala(204)
             return self.fala(403)
         if not dentro: return self.fala(401)
+        if c == "/System/Configuration":
+            if self.command == "POST": m["ajustes"] = self.d; return self.fala(204)
+            return self.fala(200, m["ajustes"])
         if k == ("GET", "/Library/VirtualFolders"): return self.fala(200, m["bib"])
         if k == ("POST", "/Library/VirtualFolders"): m["bib"].append({"Name": self.q["name"], "Locations": [self.q["paths"]]}); return self.fala(204)
         if k == ("GET", "/Auth/Keys"): return self.fala(200, {"Items": m["chaves"]})
@@ -101,6 +104,11 @@ class Simulado(http.server.BaseHTTPRequestHandler):
         if "settings-auth-username" in d: m["conta"] = (d["settings-auth-username"], d["settings-auth-password"])
         if "languages-profiles" in d: m["perfis"] = json.loads(d["languages-profiles"])
         self.fala(204)
+
+    def inicio(self, m):
+        if self.c == "/saude": return self.fala(200, {})
+        if self.headers.get("X-Dreamstasy") != "1": return self.fala(404)
+        self.fala(200 if (self.d["usuario"], self.d["senha"]) == m["jellyfin"]["conta"] else 403, {})
 
     def seerr(self, m):
         c, k, d = self.c[len("/api/v1"):], (self.command, self.c[len("/api/v1"):]), self.d
@@ -151,7 +159,7 @@ class Nucleo(unittest.TestCase):
         base = {"pedidos": [], "conta": None, "config": self.config}
         host = ("host", "port", "apiKey")
         self.m = {
-            "jellyfin": {"tipo": "jellyfin", "pronto": False, "existe": False, "bib": [], "chaves": [], "passe": {}},
+            "jellyfin": {"tipo": "jellyfin", "pronto": False, "existe": False, "bib": [], "chaves": [], "passe": {}, "ajustes": {"LibraryMonitorDelay": 60, "Outro": "fica"}},
             **{n: {"tipo": "arr", "nome": n, "itens": {"rootfolder": [], "downloadclient": [], "notification": []},
                    "modelos": {"downloadclient": [modelo("QBittorrent", *host, "username", "password", cat)],
                                "notification": [modelo("MediaBrowser", *host, "updateLibrary", "notify")]},
@@ -162,8 +170,8 @@ class Nucleo(unittest.TestCase):
                          "confere": lambda v: v["apiKey"] == k[v["baseUrl"][7:13]]},
             "bazarr": {"tipo": "bazarr", "versao": "4.0", "perfis": [], "erros": 0},
             "seerr": {"tipo": "seerr", "pronto": False, "radarr": [], "sonarr": [], "libs": []},
-            "qbittorrent": {"tipo": "qbit"}}
-        self.m["seerr"]["jellyfin"] = self.m["jellyfin"]
+            "qbittorrent": {"tipo": "qbit"}, "inicio": {"tipo": "inicio"}}
+        self.m["seerr"]["jellyfin"] = self.m["inicio"]["jellyfin"] = self.m["jellyfin"]
         for n, m in self.m.items():
             for a, b in base.items(): m.setdefault(a, copy.copy(b))
             s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Simulado); s.m = m
@@ -190,7 +198,9 @@ class Nucleo(unittest.TestCase):
 
     def test_instala_e_repete(self):
         r = self.configura(); self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        for n, m in self.m.items(): self.assertEqual(m["conta"], (U, S), n)
+        for n, m in self.m.items():
+            if n != "inicio": self.assertEqual(m["conta"], (U, S), n)
+        self.assertEqual(self.m["jellyfin"]["ajustes"], {"LibraryMonitorDelay": 15, "Outro": "fica"})
         fotografa = lambda: json.dumps([[self.m[n]["itens"] for n in ("radarr", "sonarr", "prowlarr")], [self.m["jellyfin"][x] for x in ("bib", "chaves")],
                                         [self.m["seerr"][x] for x in ("radarr", "sonarr", "libs", "pronto")], self.m["bazarr"]["perfis"]])
         estado = fotografa()
@@ -244,14 +254,14 @@ class Nucleo(unittest.TestCase):
 
     def troca(self, s): return self.roda("configura.py", s + "\n", ["senha"])
 
-    def contas(self): return {self.m[n]["conta"] for n in self.m if n != "seerr"}
+    def contas(self): return {self.m[n]["conta"] for n in self.m if n not in ("seerr", "inicio")}
 
     def test_troca_senha(self):
         nova = 'Outra "senha" $2 é'
         self.assertEqual(self.troca(nova).returncode, 1)  # antes de instalar
         self.configura(); antes = [self.m[n]["itens"] for n in ("radarr", "sonarr", "prowlarr")]; antes = json.dumps(antes)
         r = self.troca(nova); self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(self.contas(), {(U, nova)}); self.assertEqual(r.stdout.count("senha certa entra"), 7)
+        self.assertEqual(self.contas(), {(U, nova)}); self.assertEqual(r.stdout.count("senha certa entra"), 8)
         for x in (*self.segredos, nova): self.assertNotIn(x, r.stdout + r.stderr)
         self.assertEqual(antes, json.dumps([self.m[n]["itens"] for n in ("radarr", "sonarr", "prowlarr")]))
         self.assertEqual(self.configura(s=nova).returncode, 0); self.assertEqual(self.configura().returncode, 1)

@@ -74,6 +74,7 @@ ul{list-style:none;margin:0;padding:0}
 .agora{min-height:3em;margin:14px 0 0;color:var(--calmo);font-size:15px}
 .atalhos{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
 .atalhos small{display:block;font-weight:500;font-size:15px;margin-top:3px}
+.larga{grid-column:1/-1}
 .ir.segundo{background:var(--creme);color:var(--tinta)}
 .ir.segundo:hover{background:#fff6e6}
 summary{cursor:pointer;padding:6px 0}
@@ -152,7 +153,8 @@ a{color:#ffc2d0}
     <div class="painel" id="tela-pronto" hidden>
       <p id="entrada">Entre em todos com o usuário e a senha que você escolheu.</p>
       <div class="atalhos">
-        <a class="ir" data-porta="8096" target="_blank" rel="noreferrer">Assistir<small>Jellyfin</small></a>
+        <a class="ir larga" data-porta="7777" target="_blank" rel="noreferrer">Página inicial<small>tudo num lugar só: guarde este endereço</small></a>
+        <a class="ir segundo" data-porta="8096" target="_blank" rel="noreferrer">Assistir<small>Jellyfin</small></a>
         <a class="ir segundo" data-porta="5055" target="_blank" rel="noreferrer">Pedir<small>Seerr</small></a>
       </div>
       <p id="escolha"><b>Falta uma escolha sua:</b> os pedidos só baixam depois que você adicionar fontes de busca no <a data-porta="9696" target="_blank" rel="noreferrer">Prowlarr</a>. Use só as que você tem direito de usar.</p>
@@ -174,10 +176,10 @@ a{color:#ffc2d0}
 <script>
 "use strict";
 const $ = s => document.querySelector(s), telas = ["codigo", "formulario", "instalando", "pronto", "sumiu"];
-const PROGRAMAS = [["Jellyfin", "assistir"], ["Seerr", "pedir"], ["Radarr", "filmes"], ["Sonarr", "séries"], ["Bazarr", "legendas"], ["Prowlarr", "fontes de busca"], ["qBittorrent", "downloads"]];
+const PROGRAMAS = [["Jellyfin", "assistir"], ["Seerr", "pedir"], ["Radarr", "filmes"], ["Sonarr", "séries"], ["Bazarr", "legendas"], ["Prowlarr", "fontes de busca"], ["qBittorrent", "downloads"], ["Página inicial", "tudo num lugar só"]];
 const ETAPAS = {1: "Conferindo a máquina", 2: "Conferindo a máquina", 3: "Preparando", 4: "Baixando os programas", 5: "Ligando um no outro"};
 const ETAPAS_SENHA = {1: "Conferindo os programas", 2: "Trocando a senha"};
-let troca = false, PASSOS = 45;
+let troca = false, PASSOS = 47;
 const tracos = [...document.querySelectorAll(".yume path")];
 let codigo = "", tela = "", falhas = 0, relogio = 0;
 
@@ -210,7 +212,7 @@ $("#programas").append(...PROGRAMAS.map(([n, para]) => {
 }));
 
 function viraTroca() {
-  troca = true; PASSOS = 17;
+  troca = true; PASSOS = 18;
   $("#bloco-usuario").remove(); $("#aviso").textContent = "TVs e celulares vão pedir a senha nova no Jellyfin.";
   $("#convite").textContent = "Escolha a senha nova. Ela vai valer nos 7 programas, e não é preciso saber a antiga.";
   $("#instalar").textContent = "Trocar a senha"; $("#entrada").textContent = "O usuário continua o mesmo. TVs e celulares vão pedir a senha nova no Jellyfin.";

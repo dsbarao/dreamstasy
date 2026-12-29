@@ -6,13 +6,15 @@ import prepara
 
 BASES = {"jellyfin": "http://jellyfin:8096", "radarr": "http://radarr:7878",
          "sonarr": "http://sonarr:8989", "prowlarr": "http://prowlarr:9696", "qbittorrent": "http://qbittorrent:8080",
-         "bazarr": "http://bazarr:6767", "seerr": "http://seerr:5055"}
+         "bazarr": "http://bazarr:6767", "seerr": "http://seerr:5055", "inicio": "http://inicio:7777"}
 for _n in BASES:
     BASES[_n] = os.environ.get(f"DS_URL_{_n.upper()}", BASES[_n])
 PORTA = {"jellyfin": 8096, "radarr": 7878, "sonarr": 8989, "prowlarr": 9696, "qbittorrent": 8080}
 API = {"radarr": "/api/v3", "sonarr": "/api/v3", "prowlarr": "/api/v1"}
 NOME = {"jellyfin": "Jellyfin", "radarr": "Radarr", "sonarr": "Sonarr", "prowlarr": "Prowlarr",
-        "qbittorrent": "qBittorrent", "bazarr": "Bazarr", "seerr": "Seerr"}
+        "qbittorrent": "qBittorrent", "bazarr": "Bazarr", "seerr": "Seerr", "inicio": "Página inicial"}
+SAUDE = {"jellyfin": "/System/Info/Public", "radarr": "/ping", "sonarr": "/ping", "prowlarr": "/ping",
+         "qbittorrent": "/", "bazarr": "/api/system/ping", "seerr": "/api/v1/status", "inicio": "/saude"}
 PASTA = {"radarr": "/dados/biblioteca/filmes", "sonarr": "/dados/biblioteca/series"}
 BIBLIOTECAS = (("Filmes", "movies", PASTA["radarr"]), ("S\u00e9ries", "tvshows", PASTA["sonarr"]))
 PERFIL = "HD - 720p/1080p"
@@ -88,9 +90,7 @@ def jelly(caminho, metodo="GET", corpo=None, token="", aparelho="instalador"):
 
 
 def espera_todos():
-    saude = {"jellyfin": "/System/Info/Public", "radarr": "/ping", "sonarr": "/ping", "prowlarr": "/ping",
-             "qbittorrent": "/", "bazarr": "/api/system/ping", "seerr": "/api/v1/status"}
-    falta = dict(saude)
+    falta = dict(SAUDE)
     for _ in range(TENTATIVAS):
         for n, c in list(falta.items()):
             try:
@@ -237,7 +237,16 @@ def login_seerr(u, s):
         raise Falha("já existe uma conta com outro usuário ou senha")
 
 
-ENTRA = {"jellyfin": prova_jellyfin, "qbittorrent": entra_qbit,
+def entra_inicio(u, s):
+    cod = pede(BASES["inicio"] + "/entrar", "POST", {"usuario": u, "senha": s}, {"X-Dreamstasy": "1"})[0]
+    if cod == 429:
+        raise Travado("muitas senhas erradas seguidas; espere um minuto e rode de novo")
+    if cod not in (200, 403):
+        raise Falha(f"resposta inesperada ao entrar (código {cod})")
+    return cod == 200
+
+
+ENTRA = {"jellyfin": prova_jellyfin, "inicio": entra_inicio, "qbittorrent": entra_qbit,
          "bazarr": entra_bazarr, "seerr": entra_seerr,
          **{n: (lambda u, s, n=n: entra_arr(n, u, s)) for n in API}}
 
@@ -289,6 +298,13 @@ def biblioteca(token):
     certo(jelly("/Library/Refresh", "POST", token=token))
 
 
+def jellyfin_atento(token):
+    """Nota arquivos novos em 15 segundos, nao em 60: a legenda aparece mais cedo. Outro valor escolhido pela pessoa fica."""
+    d = certo(jelly("/System/Configuration", token=token))
+    if d["LibraryMonitorDelay"] == 60:
+        certo(jelly("/System/Configuration", "POST", d | {"LibraryMonitorDelay": 15}, token))
+
+
 def chave_jellyfin(token):
     busca = lambda: next((k["AccessToken"] for k in certo(jelly("/Auth/Keys", token=token))["Items"] if k.get("AppName") == "Dreamstasy"), None)
     if not busca():
@@ -334,8 +350,8 @@ def bazarr_idiomas():
     g = [("languages-enabled", "pb"), ("languages-enabled", "en"), ("languages-profiles", json.dumps(perfil))]
     for t in ("serie", "movie"):
         g += [(f"settings-general-{t}_default_enabled", "true"), (f"settings-general-{t}_default_profile", "1")]
-    # os dois funcionam sem conta
-    g += [("settings-general-enabled_providers", p) for p in ("subvault", "tvsubtitles")]
+    # os quatro funcionam sem conta; os dois ultimos sao de anime
+    g += [("settings-general-enabled_providers", p) for p in ("subvault", "tvsubtitles", "animetosho_net", "tsukihime")]
     baz("system/settings", g)
     if not baz("system/languages/profiles"):
         raise Falha("os idiomas não foram guardados")
@@ -462,6 +478,7 @@ def main():
         for n in NOME:
             etapa(f"{NOME[n]}: senha certa entra, errada não", lambda: prova_login(n, u, s), 1)
         etapa("Bibliotecas Filmes e Séries no Jellyfin", lambda: biblioteca(token))
+        etapa("Jellyfin atento a arquivos novos", lambda: jellyfin_atento(token))
         for n in PASTA:
             etapa(f"Pasta do {NOME[n]}", lambda: arr_pasta(n))
             etapa(f"{NOME[n]} fala com o qBittorrent", lambda: arr_qbit(n))

@@ -79,6 +79,15 @@ services:
     ports: ["0.0.0.0:8080:8080"]
     volumes: ["./config/qbittorrent:/config", "${DS_DADOS}/downloads:/dados/downloads"]
 
+  inicio:
+    <<: [*nucleo, *comum]
+    command: [python, /nucleo/inicio.py]
+    init: true
+    ports: ["0.0.0.0:7777:7777"]
+    # so as chaves de que ela precisa, e sem poder alterar nada
+    volumes: ["./nucleo:/nucleo:ro", "./pagina:/pagina:ro", "./config/radarr:/config/radarr:ro", "./config/sonarr:/config/sonarr:ro",
+              "./config/bazarr:/config/bazarr:ro", "./config/qbittorrent:/config/qbittorrent:ro"]
+
   configura:
     <<: *nucleo
     profiles: [configura]

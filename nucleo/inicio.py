@@ -1,0 +1,263 @@
+"""Pagina inicial: mostra downloads, o que parou e as legendas que faltam. Entra quem administra o Jellyfin, com a mesma senha.
+As chaves dos programas ficam aqui dentro; a tela so recebe nomes, motivos e numeros."""
+import base64, hashlib, http.cookies, json, os, re, secrets, threading, time, urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import configura as c, parados, prepara
+
+PORTA = int(os.environ.get("DS_PORTA_INICIO", "7777"))
+PAGINA = os.environ.get("DS_PAGINA", "/pagina/inicio.html")
+RITMO = float(os.environ.get("DS_RITMO", "1"))  # so os testes mudam
+VALE = 30 * 86400           # segundos sem uso ate pedir a senha de novo
+ERROS, CASTIGO = 5, 60      # senhas erradas seguidas; segundos de espera
+DESCANSO = 60               # sem ninguem olhando, para de perguntar aos programas
+REPETE = 600                # intervalo minimo entre duas procuras de legenda
+trava, entrada = threading.Lock(), threading.Lock()
+olhando = threading.Event()
+estado = {"downloads": None, "legendas": None, "disco": None, "fontes": None, "programas": {}}
+sessoes, erradas = {}, {}   # resumo do cookie -> ultimo uso; endereco -> (quantas, quando)
+ultimo_olhar = 0.0
+procurou = 0.0
+
+
+# ---- o que os programas contam ----
+
+ORDEM = ["baixando", "movendo", "conferindo", "preparando", "parado", "erro", "fila", "pausado", "baixado"]
+
+
+def situacao(t):
+    s = str(t.get("state") or "")
+    if s in ("error", "missingFiles"):
+        return "erro"
+    if s.startswith("checking"):
+        return "conferindo"
+    if s == "moving":
+        return "movendo"
+    if s.endswith("UP") or s == "uploading" or (t.get("progress") or 0) >= 1:
+        return "baixado"
+    return {"metaDL": "preparando", "forcedMetaDL": "preparando", "allocating": "preparando", "queuedDL": "fila",
+            "pausedDL": "pausado", "stoppedDL": "pausado", "stalledDL": "parado"}.get(s, "baixando")
+
+
+def olha_downloads():
+    d = c.certo(c.pede(c.BASES["qbittorrent"] + "/api/v2/torrents/info", cab={"Authorization": "Bearer " + (prepara.le_chave("qbittorrent") or "")}, tempo=8))
+    r = []
+    for t in d:
+        falta = int(t.get("eta") or 0)
+        r.append({"nome": str(t.get("name") or "?")[:200], "situacao": situacao(t), "tamanho": max(0, int(t.get("size") or 0)),
+                  "pct": int(min(1, max(0, float(t.get("progress") or 0))) * 1000) / 10, "velocidade": int(t.get("dlspeed") or 0),
+                  "falta": falta if 0 < falta < 8640000 else None})
+    r.sort(key=lambda x: (ORDEM.index(x["situacao"]), -x["pct"], x["nome"]))
+    estado["downloads"] = {"total": len(r), "velocidade": sum(x["velocidade"] for x in r), "lista": r[:30]}
+    return 2 if any(x["situacao"] in ORDEM[:5] for x in r) else 5
+
+
+def olha_parados(prog):
+    parados.olha(prog)
+    return 15
+
+
+def falta_legenda():
+    """Filmes e series sem legenda no idioma da pessoa. A inglesa e so reserva: sozinha, nao conta como falta."""
+    sem = lambda x: [str(l.get("name") or "") for l in x.get("missing_subtitles") or [] if l.get("code2") != "en"]
+    filmes = [x for x in c.baz("movies/wanted?length=500")["data"] if sem(x)]
+    series = {}
+    for x in c.baz("episodes/wanted?length=500")["data"]:
+        if sem(x):
+            series.setdefault(x["sonarrSeriesId"], {"nome": x["seriesTitle"], "n": 0})["n"] += 1
+    return filmes, series
+
+
+def olha_legendas():
+    filmes, series = falta_legenda()
+    lista = [{"nome": x["title"], "detalhe": ""} for x in filmes]
+    lista += [{"nome": s["nome"], "detalhe": f"{s['n']} episódio{'s' if s['n'] > 1 else ''}"} for s in series.values()]
+    estado["legendas"] = {"total": len(filmes) + sum(s["n"] for s in series.values()), "lista": lista[:30],
+                          "sites": bool(c.baz("system/settings")["general"].get("enabled_providers"))}
+    return 10 if time.time() - procurou < 120 else 30
+
+
+def olha_maquina():
+    vivos = {}
+    for n, caminho in c.SAUDE.items():
+        if n != "inicio":
+            try:
+                vivos[c.NOME[n]] = c.pede(c.BASES[n] + caminho, tempo=5)[0] == 200
+            except c.Falha:
+                vivos[c.NOME[n]] = False
+    estado["programas"] = vivos
+    pasta = next((p for p in c.arr("radarr", "/rootfolder") if p.get("freeSpace") is not None), None)
+    estado["disco"] = pasta and pasta["freeSpace"]
+    estado["fontes"] = len(c.arr("radarr", "/indexer")) + len(c.arr("sonarr", "/indexer"))
+    return 30
+
+
+def procura_legendas():
+    """Pede ao Bazarr uma procura na hora. Ele responde logo e trabalha na propria fila."""
+    global procurou
+    with trava:
+        if time.time() - procurou < REPETE:
+            return False
+        antes, procurou = procurou, time.time()
+    try:
+        filmes, series = falta_legenda()
+        for tipo, chave, ids in (("movies", "radarrid", [x["radarrId"] for x in filmes]), ("series", "seriesid", list(series))):
+            for i in ids[:50]:
+                c.certo(c.pede(f"{c.BASES['bazarr']}/api/{tipo}?" + urllib.parse.urlencode({chave: i, "action": "search-missing"}), "PATCH",
+                               cab={"X-API-KEY": prepara.le_chave("bazarr") or ""}))
+    except (c.Falha, KeyError, TypeError):
+        procurou = antes
+        raise c.Falha("o Bazarr não respondeu")
+    return True
+
+
+def vigia(nome, olha):
+    falhas = 0
+    while True:
+        olhando.wait()
+        if time.time() - ultimo_olhar > DESCANSO:
+            olhando.clear()
+            continue
+        try:
+            espera, falhas = olha(), 0
+        except (c.Falha, KeyError, TypeError, ValueError, AttributeError):
+            falhas += 1
+            espera = 5
+            if falhas == 3 and nome in estado:  # reiniciar leva alguns segundos; so depois disso a tela avisa
+                estado[nome] = {"erro": True}
+        time.sleep(espera * RITMO)
+
+
+# ---- quem pode ver ----
+
+resume = lambda cookie: hashlib.sha256(cookie.encode()).hexdigest()
+
+
+def entra(u, s, de):
+    """Devolve (codigo, resposta, cookie)."""
+    with entrada:  # uma tentativa por vez
+        n, quando = erradas.get(de, (0, 0))
+        if n >= ERROS and time.time() - quando < CASTIGO:
+            return 429, {"erro": "Muitas senhas erradas. Espere um minuto."}, None
+        try:
+            d = c.entra_jellyfin(u, s, "inicio")
+            if d:
+                c.jelly("/Sessions/Logout", "POST", token=d["AccessToken"], aparelho="inicio")
+        except c.Falha:
+            return 503, {"erro": "O Jellyfin não respondeu. Espere um pouco e tente de novo."}, None
+        if not d:
+            if len(erradas) > 1000:
+                erradas.clear()
+            erradas[de] = (n + 1, time.time())
+            return 403, {"erro": "Usuário ou senha não conferem."}, None
+        erradas.pop(de, None)
+    if not d["User"]["Policy"]["IsAdministrator"]:
+        return 403, {"erro": "Esta página é só para quem administra o servidor. Para assistir, use o Jellyfin."}, None
+    cookie = secrets.token_urlsafe(32)
+    with trava:
+        agora = time.time()
+        for k in [k for k, v in sessoes.items() if agora - v > VALE]:
+            del sessoes[k]
+        sessoes[resume(cookie)] = agora
+    return 200, {}, cookie
+
+
+def carrega():
+    with open(PAGINA, encoding="utf-8") as f:
+        html = f.read()
+    marca = lambda tag: " ".join("'sha256-" + base64.b64encode(hashlib.sha256(x.encode()).digest()).decode() + "'"
+                                 for x in re.findall(rf"<{tag}>(.*?)</{tag}>", html, re.S))
+    return html.encode(), (f"default-src 'none'; script-src {marca('script')}; style-src {marca('style')}; img-src data:; connect-src 'self'; "
+                           "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+
+
+class Inicio(BaseHTTPRequestHandler):
+    timeout = 15
+    server_version, sys_version = "Dreamstasy", ""
+
+    def log_message(self, *a):
+        pass
+
+    def fala(self, cod, corpo, tipo="application/json", cookie=None):
+        b = corpo if isinstance(corpo, bytes) else json.dumps(corpo).encode()
+        self.send_response(cod)
+        for k, v in {"Content-Type": tipo + "; charset=utf-8", "Content-Length": str(len(b)), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
+                     "X-Content-Type-Options": "nosniff", "Content-Security-Policy": REGRA}.items():
+            self.send_header(k, v)
+        if cookie is not None:
+            self.send_header("Set-Cookie", f"dreamstasy={cookie}; HttpOnly; SameSite=Strict; Path=/; Max-Age={VALE if cookie else 0}")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(b)
+
+    def sessao(self):
+        try:
+            v = http.cookies.SimpleCookie(self.headers.get("Cookie", "")).get("dreamstasy")
+        except http.cookies.CookieError:
+            return None
+        k = v and resume(v.value)
+        with trava:
+            if k not in sessoes or time.time() - sessoes[k] > VALE:
+                return None
+            sessoes[k] = time.time()
+        return k
+
+    def do_GET(self):
+        global ultimo_olhar
+        if self.path == "/":
+            return self.fala(200, HTML, "text/html")
+        if self.path == "/saude":
+            return self.fala(200, {})
+        if self.path != "/situacao":
+            return self.fala(404, {})
+        if not self.sessao():
+            return self.fala(401, {"erro": "Entre de novo."})
+        ultimo_olhar = time.time()
+        olhando.set()
+        falta = max(0, int(procurou + REPETE - time.time()))
+        self.fala(200, dict(estado, parados=parados.resumo(), espera_procura=falta))
+
+    do_HEAD = do_GET
+
+    def do_POST(self):
+        # outro site nao consegue mandar este cabecalho
+        if self.path not in ("/entrar", "/sair", "/importar", "/procurar") or self.headers.get("X-Dreamstasy") != "1":
+            return self.fala(404, {})
+        try:
+            n = int(self.headers.get("Content-Length", ""))
+            if not 0 < n <= 4096 or self.headers.get("Content-Type") != "application/json":
+                raise ValueError
+            d = json.loads(self.rfile.read(n))
+            if not isinstance(d, dict):
+                raise ValueError
+        except (ValueError, RecursionError):
+            return self.fala(400, {"erro": "O pedido chegou incompleto."})
+        if self.path == "/entrar":
+            u, s = d.get("usuario"), d.get("senha")
+            if not isinstance(u, str) or not isinstance(s, str) or not 0 < len(u) <= 64 or not 0 < len(s) <= 128:
+                return self.fala(400, {"erro": "Digite o usuário e a senha."})
+            cod, r, cookie = entra(u, s, self.client_address[0])
+            return self.fala(cod, r, cookie=cookie)
+        k = self.sessao()
+        if not k:
+            return self.fala(401, {"erro": "Entre de novo."})
+        if self.path == "/sair":
+            with trava:
+                sessoes.pop(k, None)
+            return self.fala(200, {}, cookie="")
+        if self.path == "/importar":
+            ok = parados.pede_importar(d.get("id"), d.get("opcao"), d.get("nome"))
+            return self.fala(200 if ok else 409, {} if ok else {"erro": "Isto mudou. Veja a lista de novo."})
+        try:
+            ok = procura_legendas()
+        except c.Falha:
+            return self.fala(503, {"erro": "O Bazarr não respondeu. Tente de novo daqui a pouco."})
+        self.fala(200 if ok else 409, {} if ok else {"erro": "Já procurei há pouco. Espere alguns minutos."})
+
+
+if __name__ == "__main__":
+    HTML, REGRA = carrega()
+    for nome, olha in (("downloads", olha_downloads), ("legendas", olha_legendas), ("maquina", olha_maquina),
+                       ("radarr", lambda: olha_parados("radarr")), ("sonarr", lambda: olha_parados("sonarr"))):
+        threading.Thread(target=vigia, args=(nome, olha), daemon=True).start()
+    ThreadingHTTPServer.daemon_threads = True
+    ThreadingHTTPServer((os.environ.get("DS_ESCUTA", "0.0.0.0"), PORTA), Inicio).serve_forever()

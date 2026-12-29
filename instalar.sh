@@ -101,6 +101,7 @@ if [ "$modo" = --senha ]; then
   echo "2/2 Trocando a senha"
   printf '%s\n' "$senha" | dc --progress quiet --profile configura run --rm -T --no-deps configura python /nucleo/configura.py senha ||
     para "uma parte já pode estar com a senha nova. Repita com a mesma senha nova para completar."
+  dc restart inicio >/dev/null 2>&1 || true # quem estava na página inicial entra de novo, com a senha nova
   exit 0
 fi
 
@@ -144,7 +145,7 @@ if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; t
   case "$ID" in debian|ubuntu) ;; *) para "instale o Docker e o Docker Compose e rode de novo." ;; esac
 fi
 if [ ! -f "$casa/compose.yaml" ] || [ -z "$(dc ps -q 2>/dev/null)" ]; then
-  for p in 8096 5055 7878 8989 9696 6767 8080; do
+  for p in 8096 5055 7878 8989 9696 6767 8080 7777; do
     [ -z "$(ss -Hltn "sport = :$p")" ] || para "a porta $p já está em uso por outro programa."
   done
 fi
@@ -179,11 +180,11 @@ echo "3/5 Preparando"
 id dreamstasy >/dev/null 2>&1 || useradd --system --user-group --no-create-home --home-dir "$casa" --shell /usr/sbin/nologin dreamstasy
 fuso=$(readlink -f /etc/localtime | sed -n 's#.*/zoneinfo/##p')
 if [ "$aqui" != "$casa" ]; then
-  rm -rf "$casa/nucleo"
+  rm -rf "$casa/nucleo" "$casa/pagina"
   install -d "$casa/nucleo"
   install -m 644 "$aqui"/nucleo/*.py "$casa/nucleo/"
   install -d "$casa/pagina"
-  install -m 644 "$aqui/pagina/pagina.py" "$aqui/pagina/index.html" "$casa/pagina/"
+  install -m 644 "$aqui/pagina/pagina.py" "$aqui"/pagina/*.html "$casa/pagina/"
   install -m 644 "$aqui/compose.yaml" "$casa/"
   install -m 755 "$aqui/instalar.sh" "$casa/"
 fi
@@ -206,10 +207,12 @@ baixa() { # programa, nome
 }
 baixa configura Configurador; baixa radarr Radarr; baixa sonarr Sonarr; baixa prowlarr Prowlarr
 baixa qbittorrent qBittorrent; baixa seerr Seerr; baixa bazarr Bazarr; baixa jellyfin Jellyfin
+tinha=$(dc ps -q inicio 2>/dev/null || true)
 if ! dc up -d --quiet-pull 2>"$casa/ultimo-erro.log"; then
   dc down >/dev/null 2>&1 || true
   para "os programas não ligaram e foram desligados. Detalhes em $casa/ultimo-erro.log"
 fi
+[ -z "$tinha" ] || dc restart inicio >/dev/null 2>&1 || para "a página inicial não ligou." # le os arquivos novos
 rm -f "$casa/ultimo-erro.log"
 
 tira_sobra
@@ -221,6 +224,7 @@ unset senha
 eu=$(meu_ip)
 echo
 echo "Pronto! O mesmo usuário e senha valem em todos:"
+echo "   Página inicial  http://${eu:-localhost}:7777   (comece por aqui)"
 echo "   Assistir        http://${eu:-localhost}:8096"
 echo "   Pedir           http://${eu:-localhost}:5055"
 echo "   Fontes de busca http://${eu:-localhost}:9696   (vem vazio: adicione as que você pode usar)"

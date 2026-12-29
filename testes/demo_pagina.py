@@ -4,13 +4,14 @@ import os, re, subprocess, sys, time
 
 raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NOMES = "Radarr Sonarr Prowlarr qBittorrent Seerr Bazarr Jellyfin".split()
+PROVAS = NOMES + ["Página inicial"]
 
 
 def linhas(falha, troca):
     if troca:
         yield 1, "1/2 Conferindo os programas"; yield 1, "2/2 Trocando a senha"; yield .5, "  [ok] Programas ligados"; yield .3, "  [ok] Usuário encontrado"
         for n in NOMES[:-1]: yield .6, f"  [ok] Senha nova no {n}"
-        for n in NOMES: yield .6, f"  [ok] {n}: senha certa entra, errada não"
+        for n in PROVAS: yield .6, f"  [ok] {n}: senha certa entra, errada não"
         yield 0, "Senha trocada em todos."; yield 0, "fim 0"; return
     yield 1, "1/5 Conferindo a máquina"; yield 1.5, "   Instalando o Docker pelo repositório oficial"
     yield 0, "2/5 Seu usuário e sua senha"; yield 1, "3/5 Preparando"; yield 1, "4/5 Baixando e ligando os programas (cerca de 1,5 GB na primeira vez)"
@@ -19,7 +20,7 @@ def linhas(falha, troca):
     yield 2, "5/5 Criando os logins e ligando um programa no outro"
     yield .5, "  [ok] Programas ligados"
     for n in NOMES: yield .3, f"  [ok] Conta do {n}"
-    for n in NOMES: yield .5, f"  [ok] {n}: senha certa entra, errada não"
+    for n in PROVAS: yield .5, f"  [ok] {n}: senha certa entra, errada não"
     if falha:
         yield .5, "  [falhou] Radarr fala com o qBittorrent: sem resposta"
         yield 0, "Parou: o que deu certo ficou guardado. Rode de novo com o mesmo usuário e senha."; yield 0, "fim 1"; return

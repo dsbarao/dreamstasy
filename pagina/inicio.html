@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Dreamstasy</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314070c'/%3E%3Cpath d='M21 16a6 6 0 1 0-12 0 6 6 0 0 0 12 0M21 6v16' fill='none' stroke='%23ff7a9c' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --noite:#14070c; --palco:#1e0a12; --veludo:#6d1533; --fundo-veludo:#2b0714;
+  --neon:#ff5c86; --nucleo:#ffe1e8; --lampada:#ffb95e; --creme:#f7e9d2; --tinta:#1d0f12; --texto:#f3dfe0; --calmo:#c9a3a9;
+  --letreiro:"Avenir Next Condensed","Roboto Condensed","Arial Narrow","Liberation Sans Narrow","Noto Sans Condensed","Helvetica Neue",Arial,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{background:var(--noite)}
+body{margin:0;min-height:100vh;min-height:100dvh;color:var(--texto);font:17px/1.5 system-ui,"Segoe UI",Roboto,"Noto Sans",sans-serif;overflow-x:hidden;
+  background:radial-gradient(70vw 60vh at 50% 12%,#3d0f22 0,transparent 70%),var(--noite)}
+[hidden]{display:none!important}
+.cortina{position:fixed;top:0;bottom:0;width:max(14px,7vw);z-index:0;
+  background:linear-gradient(180deg,rgba(20,7,12,.55),transparent 22%,transparent 60%,rgba(20,7,12,.8)),
+  repeating-linear-gradient(90deg,var(--fundo-veludo) 0,var(--veludo) 14px,#8f2347 20px,#4c0e25 34px,var(--fundo-veludo) 46px)}
+.cortina.e{left:0;box-shadow:12px 0 40px rgba(0,0,0,.55)}
+.cortina.d{right:0;transform:scaleX(-1);box-shadow:12px 0 40px rgba(0,0,0,.55)}
+main{position:relative;z-index:1;width:min(900px,100% - 2*max(14px,7vw) - 32px);margin:auto;padding:28px 0 40px}
+
+/* placa e letreiro */
+header{display:grid;grid-template-columns:auto 1fr;gap:clamp(20px,4vw,44px);align-items:center;margin-bottom:30px}
+.placa{display:grid;justify-items:center;gap:12px}
+.placa svg{display:block;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.yume{width:92px}
+.yume path{stroke:var(--nucleo);stroke-width:7.5;filter:drop-shadow(0 0 3px var(--neon)) drop-shadow(0 0 12px #ff2f66)}
+.nome{width:138px;stroke:var(--nucleo);stroke-width:5;filter:drop-shadow(0 0 3px var(--lampada)) drop-shadow(0 0 10px rgba(255,150,60,.75))}
+.letreiro{background:#4a1a28;border-radius:6px;padding:0 9px;box-shadow:0 0 0 5px #3a1420,0 0 46px rgba(255,214,150,.2)}
+.letreiro::before,.letreiro::after{content:"";display:block;height:18px;background:radial-gradient(circle,#fff 0 2px,var(--lampada) 2.6px 4px,transparent 4.6px) 0 0/18px 18px round}
+.letreiro h1{margin:0;background:var(--creme);min-height:2.2em;font:800 clamp(23px,3.4vw,36px)/1.2 var(--letreiro);letter-spacing:.045em;text-transform:uppercase;
+  text-align:center;text-wrap:balance;color:var(--tinta);display:grid;align-content:center;padding:4px 10px}
+
+p{margin:0 0 14px}
+h2{font-size:21px;line-height:1.25;margin:0;color:#fff}
+label{display:block;font-weight:600;margin:0 0 5px}
+.calmo{color:var(--calmo);font-size:15px}
+input{width:100%;font:inherit;font-size:18px;color:#fff;background:#2a1019;border:1.5px solid #7a4152;border-radius:8px;padding:12px 14px;margin:0 0 16px}
+:is(input,button,a,summary):focus-visible{outline:3px solid var(--lampada);outline-offset:2px}
+button,.ir{font:inherit;font-weight:700;line-height:1.2;cursor:pointer;border:0;border-radius:8px;background:var(--neon);color:#23060f;text-align:center;text-decoration:none;display:block}
+button{padding:11px 18px}
+button:hover,.ir:hover{background:#ff7d9f}
+button:disabled{background:#4b2a34;color:var(--calmo);cursor:default}
+#entrar button{width:100%;font-size:19px;padding:16px 22px}
+#entrar{max-width:440px;margin:auto}
+.leve{all:unset;cursor:pointer;text-decoration:underline;text-underline-offset:3px;font-size:15px;padding:6px 0}
+.leve:hover{all:unset;cursor:pointer;color:#fff;text-decoration:underline;text-underline-offset:3px;font-size:15px;padding:6px 0}
+.erro{background:#3b0d15;border:1.5px solid #ff8f8f;border-radius:8px;padding:12px 14px;margin:0 0 16px;color:#ffdcdc;overflow-wrap:anywhere}
+
+.atalhos{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.ir{font-size:20px;padding:18px 22px}
+.ir small{display:block;font-weight:500;font-size:15px;margin-top:3px}
+.ir.segundo{background:var(--creme);color:var(--tinta)}
+.ir.segundo:hover{background:#fff6e6}
+
+section{margin-top:34px}
+.topo{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;padding-bottom:10px;border-bottom:1.5px solid #5a2a39}
+ul{list-style:none;margin:0;padding:0}
+.linha{padding:12px 2px;border-bottom:1px solid #43202c}
+.linha b{overflow-wrap:anywhere;font-weight:600}
+.par{display:flex;justify-content:space-between;gap:6px 18px}
+.par b{min-width:0}
+.par span{white-space:nowrap;font-variant-numeric:tabular-nums}
+.trilho{height:6px;border-radius:3px;background:#43202c;margin-top:9px;overflow:hidden}
+.trilho i{display:block;height:100%;width:100%;transform-origin:0 50%;background:var(--lampada);border-radius:3px;transition:transform .8s linear}
+.vazio{padding:12px 2px 0;margin:0;color:var(--calmo)}
+.opcoes{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+#parados{background:#35111c;border:1.5px solid var(--lampada);border-radius:10px;padding:18px 20px 8px}
+#parados .topo{border-color:#7a4a3a}
+#parados .linha:last-child{border:0}
+summary{cursor:pointer;padding:10px 2px;color:var(--calmo);font-size:15px}
+.programas{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:0 24px}
+.programas a{display:grid;grid-template-columns:14px 1fr;gap:12px;align-items:center;padding:11px 2px;border-bottom:1px solid #43202c;color:var(--texto);text-decoration:none}
+.programas a:hover b{text-decoration:underline;text-underline-offset:3px}
+.programas i{width:11px;height:11px;border-radius:50%;background:#4b2a34;justify-self:center}
+.programas .ligado i{background:#fff3dc;box-shadow:0 0 5px 2px var(--lampada),0 0 14px 3px rgba(255,170,80,.6)}
+.programas .desligado i{background:none;border:2.5px solid #ff8f8f}
+.programas small{display:block;color:var(--calmo);font-size:15px;line-height:1.3}
+a{color:#ffc2d0}
+footer{margin-top:30px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 20px}
+footer p{margin:0;padding:6px 0}
+
+@media (max-width:620px){
+  header{gap:18px}.yume{width:58px}.nome{width:88px}
+  .programas{grid-template-columns:1fr}
+}
+@media (max-width:400px){.atalhos{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="cortina e" aria-hidden="true"></div><div class="cortina d" aria-hidden="true"></div>
+<main>
+  <header>
+    <div class="placa" role="img" aria-label="Dreamstasy">
+    <svg class="yume" viewBox="10 4 180 208" aria-hidden="true">
+      <path d="M26 30H174"/><path d="M72 11V49"/><path d="M128 11V49"/>
+      <path d="M40 62V103"/><path d="M40 62H160V103"/><path d="M80 62V103"/><path d="M120 62V103"/><path d="M40 103H160"/>
+      <path d="M25 121L18 146"/><path d="M25 121H176L165 142"/>
+      <path d="M94 131C84 151 66 165 45 174"/><path d="M84 149H146C134 178 99 198 52 206"/><path d="M84 164L107 179"/>
+    </svg>
+    <svg class="nome" viewBox="0 0 470 86" aria-hidden="true">
+      <path d="M41 40a19 19 0 1 0-38 0 19 19 0 0 0 38 0M41 4V60"/>
+      <path d="M57 60V21M57 38a17 17 0 0 1 17-17h4"/>
+      <path d="M90 40H127a19 19 0 1 0-6 14"/>
+      <path d="M180 40a19 19 0 1 0-38 0 19 19 0 0 0 38 0M180 21V60"/>
+      <path d="M196 60V21M196 35a14 14 0 0 1 28 0V60M224 35a14 14 0 0 1 28 0V60"/>
+      <path d="M290 25C284 19 267 19 267 30c0 12 25 8 25 20 0 12-20 12-27 4"/>
+      <path d="M311 6V49a10 10 0 0 0 10 11h3M303 21H323"/>
+      <path d="M374 40a19 19 0 1 0-38 0 19 19 0 0 0 38 0M374 21V60"/>
+      <path d="M413 25C407 19 390 19 390 30c0 12 25 8 25 20 0 12-20 12-27 4"/>
+      <path d="M430 21V41a17 17 0 0 0 34 0M464 21V64a17 17 0 0 1-32 7"/>
+    </svg>
+    </div>
+    <div class="letreiro"><h1 id="titulo" aria-live="polite">Boa sessão</h1></div>
+  </header>
+  <noscript><p>Esta página precisa do JavaScript ligado.</p></noscript>
+
+  <form id="entrar" hidden>
+    <p>Use o mesmo usuário e senha dos outros programas.</p>
+    <p class="erro" role="alert" hidden></p>
+    <label for="usuario">Usuário</label>
+    <input id="usuario" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required>
+    <label for="senha">Senha</label>
+    <input id="senha" type="password" autocomplete="current-password" maxlength="128" required>
+    <button>Entrar</button>
+  </form>
+
+  <div id="painel" hidden>
+    <p class="erro" id="aviso" role="alert" hidden></p>
+    <nav class="atalhos" aria-label="Principais">
+      <a class="ir" data-porta="8096">Assistir<small>Jellyfin</small></a>
+      <a class="ir segundo" data-porta="5055">Pedir<small>filmes e séries, na Seerr</small></a>
+    </nav>
+
+    <section id="parados" hidden>
+      <div class="topo"><h2>Precisa de você</h2></div>
+      <ul></ul>
+    </section>
+
+    <section id="fontes" hidden>
+      <div class="topo"><h2>Falta uma escolha sua</h2></div>
+      <p class="vazio">Os pedidos só baixam depois que você adicionar fontes de busca no <a data-porta="9696">Prowlarr</a>. Use só as que você tem direito de usar.</p>
+    </section>
+
+    <section id="downloads">
+      <div class="topo"><h2>Downloads</h2><span class="calmo"></span></div>
+      <p class="vazio"></p>
+      <ul></ul>
+      <details hidden><summary></summary><ul></ul></details>
+    </section>
+
+    <section id="legendas">
+      <div class="topo"><h2>Legendas que faltam</h2><button type="button" id="procurar" hidden>Procurar agora</button></div>
+      <p class="vazio"></p>
+      <ul></ul>
+    </section>
+
+    <section>
+      <div class="topo"><h2>Programas</h2></div>
+      <div class="programas" id="programas"></div>
+    </section>
+
+    <footer>
+      <p class="calmo" id="disco"></p>
+      <button type="button" class="leve" id="sair">Sair</button>
+    </footer>
+  </div>
+</main>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const PROGRAMAS = [["Jellyfin", 8096, "assistir"], ["Seerr", 5055, "pedir"], ["Radarr", 7878, "ajustes de filmes"], ["Sonarr", 8989, "ajustes de séries"],
+  ["Bazarr", 6767, "legendas"], ["Prowlarr", 9696, "fontes de busca"], ["qBittorrent", 8080, "downloads"]];
+const PALAVRA = {movendo: "guardando", conferindo: "conferindo", preparando: "preparando", parado: "sem ninguém enviando", erro: "com erro", fila: "na fila", pausado: "pausado"};
+let dentro = false, falhas = 0, relogio = 0, procurei = 0;
+
+function cria(tag, classe, texto, ...filhos) {
+  const e = document.createElement(tag);
+  if (classe) e.className = classe;
+  if (texto) e.textContent = texto;
+  e.append(...filhos); return e;
+}
+const era = new WeakMap();
+function troca(alvo, filhos) {  // so mexe na tela quando algo mudou: preserva o foco e o clique
+  const nova = cria("div", "", "", ...filhos);
+  if (era.get(alvo) === nova.innerHTML) return;
+  const id = alvo.contains(document.activeElement) && document.activeElement.dataset.chave;
+  era.set(alvo, nova.innerHTML); alvo.replaceChildren(...nova.childNodes);
+  if (id) [...alvo.querySelectorAll("button")].find(b => b.dataset.chave === id)?.focus();
+}
+const texto = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+const numero = (v, casas = 0) => v.toLocaleString("pt-BR", {maximumFractionDigits: casas});
+function tamanho(b) { let i = 0; for (; b >= 1000 && i < 4; i++) b /= 1000; return numero(b, i > 2 ? 1 : 0) + " " + ["B", "kB", "MB", "GB", "TB"][i]; }
+function tempo(s) { return s < 90 ? "menos de 2 min" : s < 5400 ? Math.round(s / 60) + " min" : s < 129600 ? numero(s / 3600) + " h" : numero(s / 86400) + " dias"; }
+function avisa(onde, t) { onde.textContent = t || ""; onde.hidden = !t; }
+
+async function chama(caminho, corpo) {
+  const r = await fetch(caminho, corpo ? {method: "POST", headers: {"Content-Type": "application/json", "X-Dreamstasy": "1"}, body: JSON.stringify(corpo)} : {});
+  return [r.status, await r.json()];
+}
+
+function mostra(sim) {
+  dentro = sim; $("#entrar").hidden = sim; $("#painel").hidden = !sim;
+  if (!sim) { texto($("#titulo"), "Entrar"); ($("#usuario").value ? $("#senha") : $("#usuario")).focus(); }
+}
+
+function linhaDownload(d) {
+  const partes = d.situacao === "baixando"
+    ? [numero(Math.floor(d.pct)) + "%", d.velocidade && tamanho(d.velocidade) + "/s", d.falta && "falta " + tempo(d.falta)] : [d.pct < 100 && numero(Math.floor(d.pct)) + "%", PALAVRA[d.situacao]];
+  const barra = cria("i"), li = cria("li", "linha", "", cria("div", "par", "", cria("b", "", d.nome), cria("span", "calmo", partes.filter(Boolean).join(" · "))), cria("div", "trilho", "", barra));
+  barra.dataset.pct = d.pct; return li;
+}
+function pintaDownloads(d) {
+  const s = $("#downloads"), [lista, prontos] = s.querySelectorAll("ul"), v = s.querySelector(".vazio"), mais = s.querySelector("details");
+  if (!d || d.erro) { texto(v, d ? "O qBittorrent não está respondendo." : "Olhando…"); v.hidden = false; troca(lista, []); mais.hidden = true; texto(s.querySelector("span"), ""); return; }
+  const indo = d.lista.filter(x => x.situacao !== "baixado"), feitos = d.lista.filter(x => x.situacao === "baixado");
+  texto(s.querySelector(".topo span"), d.velocidade ? tamanho(d.velocidade) + "/s" : "");
+  v.hidden = indo.length > 0; texto(v, "Nada baixando agora.");
+  troca(lista, indo.map(linhaDownload));
+  for (const b of lista.querySelectorAll("i")) b.style.transform = `scaleX(${b.dataset.pct / 100})`;
+  mais.hidden = !feitos.length; texto(mais.querySelector("summary"), feitos.length === 1 ? "1 já baixado" : feitos.length + " já baixados");
+  troca(prontos, feitos.map(x => cria("li", "linha", "", cria("div", "par", "", cria("b", "", x.nome), cria("span", "calmo", tamanho(x.tamanho))))));
+}
+
+function pintaParados(lista) {
+  $("#parados").hidden = !lista.length;
+  troca($("#parados ul"), lista.map(p => {
+    const li = cria("li", "linha", "", cria("b", "", p.nome));
+    if (p.situacao === "guardado") { li.append(cria("div", "calmo", "Guardado na biblioteca.")); return li; }
+    li.append(cria("div", "calmo", p.motivo + "."));
+    if (p.aviso) li.append(cria("div", "", p.aviso));
+    if (p.situacao === "importando") li.append(cria("div", "", "Guardando…"));
+    else if (p.opcoes.length) {
+      const bs = p.opcoes.map((o, n) => {
+        const b = cria("button", "", "É " + o.nome); b.type = "button"; b.dataset.chave = p.id + n; b.dataset.id = p.id; b.dataset.opcao = n; b.dataset.nome = o.nome; return b;
+      });
+      if (p.opcoes[0].detalhe) li.append(cria("div", "calmo", p.opcoes[0].detalhe + "."));
+      li.append(cria("div", "opcoes", "", ...bs));
+    } else {
+      const a = cria("a", "", "Ver no " + p.programa); a.href = endereco(PROGRAMAS.find(x => x[0] === p.programa)[1]); a.target = "_blank"; a.rel = "noreferrer";
+      li.append(cria("div", "", "", a));
+    }
+    return li;
+  }));
+}
+
+function pintaLegendas(l, espera) {
+  const s = $("#legendas"), v = s.querySelector(".vazio"), b = $("#procurar"), recente = espera > 480;
+  const tem = l && !l.erro && l.total > 0;
+  b.hidden = !tem || !l.sites; b.disabled = espera > 0 || Date.now() - procurei < 3000;
+  texto(b, recente ? "Procurando…" : espera > 0 ? `De novo em ${Math.ceil(espera / 60)} min` : "Procurar agora");
+  texto(v, !l ? "Olhando…" : l.erro ? "O Bazarr não está respondendo." : !l.total ? "Nenhuma. Tudo com legenda." : !l.sites ? "Nenhum site de legendas está ligado no Bazarr."
+    : recente ? "Procurando nos sites. O que chegar sai desta lista." : "Os sites ainda não têm. O Bazarr continua procurando sozinho.");
+  troca(s.querySelector("ul"), tem ? l.lista.map(x => cria("li", "linha", "", cria("div", "par", "", cria("b", "", x.nome), cria("span", "calmo", x.detalhe)))) : []);
+}
+
+const endereco = p => `http://${location.hostname}:${p}`;
+$("#programas").append(...PROGRAMAS.map(([n, porta, para]) => {
+  const a = cria("a", "", "", cria("i"), cria("span", "", "", cria("b", "", n), cria("small", "", para)));
+  a.dataset.porta = porta; a.dataset.nome = n; return a;
+}));
+for (const a of document.querySelectorAll("[data-porta]")) { a.href = endereco(a.dataset.porta); a.target = "_blank"; a.rel = "noreferrer"; }
+
+function pinta(e) {
+  pintaParados(e.parados); pintaDownloads(e.downloads); pintaLegendas(e.legendas, e.espera_procura);
+  $("#fontes").hidden = e.fontes !== 0;
+  const caidos = [];
+  for (const a of $("#programas").children) {
+    const v = e.programas[a.dataset.nome]; a.className = v === undefined ? "" : v ? "ligado" : "desligado";
+    if (v === false) caidos.push(a.dataset.nome);
+    texto(a.querySelector("small"), v === false ? "não está respondendo" : PROGRAMAS.find(x => x[0] === a.dataset.nome)[2]);
+  }
+  const livre = e.disco; texto($("#disco"), livre == null ? "" : tamanho(livre) + " livres para vídeos" + (livre < 20e9 ? ". Está acabando: apague algo no Jellyfin." : ""));
+  const baixando = e.downloads?.lista?.filter(x => x.situacao === "baixando").length || 0;
+  texto($("#titulo"), e.parados.some(p => p.situacao === "parado") ? "Precisa de você" : caidos.length ? caidos[0] + " parou" : baixando ? (baixando === 1 ? "1 a caminho" : baixando + " a caminho") : "Boa sessão");
+}
+
+async function acompanha() {
+  clearTimeout(relogio);
+  if (document.hidden) return;
+  try {
+    const [cod, e] = await chama("situacao");
+    if (cod === 401) return mostra(false);
+    if (cod !== 200) throw 0;
+    falhas = 0; if (!dentro) mostra(true); avisa($("#aviso")); pinta(e);
+  } catch {
+    if (++falhas === 3) { if (!dentro) mostra(true); texto($("#titulo"), "Sem sinal"); avisa($("#aviso"), "O servidor não está respondendo. Veja se ele está ligado."); }
+  }
+  relogio = setTimeout(acompanha, 2500);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && $("#entrar").hidden) acompanha(); });
+
+async function faz(caminho, corpo) {
+  try {
+    const [cod, r] = await chama(caminho, corpo);
+    if (cod === 401) return mostra(false);
+    if (r.erro) era.delete($("#parados ul"));  // devolve os botões
+    await acompanha(); if (r.erro) avisa($("#aviso"), r.erro);
+  } catch { era.delete($("#parados ul")); avisa($("#aviso"), "O servidor não está respondendo. Tente de novo."); }
+}
+$("#entrar").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const onde = $("#entrar .erro"), b = $("#entrar button"); avisa(onde); b.disabled = true;
+  try {
+    const [cod, r] = await chama("entrar", {usuario: $("#usuario").value.trim(), senha: $("#senha").value});
+    if (cod === 200) { $("#senha").value = ""; await acompanha(); } else { avisa(onde, r.erro); $("#senha").select(); }
+  } catch { avisa(onde, "O servidor não está respondendo. Veja se ele está ligado."); }
+  b.disabled = false;
+});
+$("#parados").addEventListener("click", ev => {
+  const b = ev.target.closest("button"); if (!b) return;
+  for (const x of b.parentNode.children) x.disabled = true;
+  faz("importar", {id: b.dataset.id, opcao: +b.dataset.opcao, nome: b.dataset.nome});
+});
+$("#procurar").addEventListener("click", () => { procurei = Date.now(); $("#procurar").disabled = true; faz("procurar", {agora: true}); });
+$("#sair").addEventListener("click", async () => { try { await chama("sair", {agora: true}); } catch {} clearTimeout(relogio); mostra(false); });
+acompanha();
+</script>
+</body>
+</html>
