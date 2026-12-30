@@ -1,6 +1,6 @@
 /* A tela do dia a dia: le /situacao e mostra. O que um servidor nao manda, nao aparece. */
 "use strict";
-const PROGRAMAS = [["Jellyfin", 8096, "assistir"], ["Seerr", 5055, "pedir"], ["Radarr", 7878, "ajustes de filmes"], ["Sonarr", 8989, "ajustes de séries"],
+const PROGRAMAS = [["Jellyfin", 8096, "assistir"], ["Seerr", 5055, "catálogo"], ["Radarr", 7878, "ajustes de filmes"], ["Sonarr", 8989, "ajustes de séries"],
   ["Bazarr", 6767, "legendas"], ["Prowlarr", 9696, "fontes de busca"], ["qBittorrent", 8080, "downloads"]];
 const ICONES = {Jellyfin: "M3 5h18v13H3zM10 8.500v6l5-3zM8 21h8", Seerr: "M10.500 3.500a7 7 0 1 0 0 14 7 7 0 0 0 0-14M15.800 15.800l5.200 5.200M10.500 7.500v6M7.500 10.500h6",
   Radarr: "M3 10h18v9.500H3zM3 10l1-4.500 16.500-1.600L21 7.500zM8 5.200 9.500 9.800M13.500 4.600l1.500 4.600", Sonarr: "M3 9h18v11.500H3zM5.500 6h13M8 3h8", Bazarr: "M3 5h18v14H3zM6.500 12h4M13 12h4.500M6.500 15.500h7M16 15.500h1.500",

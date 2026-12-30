@@ -174,7 +174,7 @@ a{color:#ffc2d0}
       <div class="atalhos">
         <a class="ir larga" data-porta="7777" target="_blank" rel="noreferrer">Página inicial<small>tudo num lugar só: guarde este endereço</small></a>
         <a class="ir segundo" data-porta="8096" target="_blank" rel="noreferrer">Assistir<small>Jellyfin</small></a>
-        <a class="ir segundo" data-porta="5055" target="_blank" rel="noreferrer">Pedir<small>Seerr</small></a>
+        <a class="ir segundo" data-porta="5055" target="_blank" rel="noreferrer">Catálogo<small>Seerr</small></a>
       </div>
       <p id="escolha"><b>Falta uma escolha sua:</b> os pedidos só baixam depois que você adicionar fontes de busca no <a data-porta="9696" target="_blank" rel="noreferrer">Prowlarr</a>. Use só as que você tem direito de usar.</p>
       <p id="ia-fim" hidden></p>
@@ -196,7 +196,7 @@ a{color:#ffc2d0}
 <script>
 "use strict";
 const $ = s => document.querySelector(s), telas = ["codigo", "formulario", "instalando", "pronto", "sumiu"];
-const PROGRAMAS = [["Jellyfin", "assistir"], ["Seerr", "pedir"], ["Radarr", "filmes"], ["Sonarr", "séries"], ["Bazarr", "legendas"], ["Prowlarr", "fontes de busca"], ["qBittorrent", "downloads"], ["Página inicial", "tudo num lugar só"]];
+const PROGRAMAS = [["Jellyfin", "assistir"], ["Seerr", "catálogo"], ["Radarr", "filmes"], ["Sonarr", "séries"], ["Bazarr", "legendas"], ["Prowlarr", "fontes de busca"], ["qBittorrent", "downloads"], ["Página inicial", "tudo num lugar só"]];
 const ETAPAS = {1: "Conferindo a máquina", 2: "Conferindo a máquina", 3: "Preparando", 4: "Baixando os programas", 5: "Ligando um no outro", 6: "Ligando a IA"};
 const ETAPAS_SENHA = {1: "Conferindo os programas", 2: "Trocando a senha"};
 let troca = false, PASSOS = 47;

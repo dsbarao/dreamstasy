@@ -1,10 +1,10 @@
 {
-  "versao": 2,
-  "nome": "1.1",
+  "versao": 3,
+  "nome": "1.2",
   "novidades": [
-    "Barra do espaço em disco, com o livre e o total"
+    "O botão Pedir agora se chama Catálogo"
   ],
-  "tamanho": 62642,
-  "sha256": "741a7e817536b11d8265aecbd5a54ff06de766a4c5c4da5cb3bccb37bcc07d20",
-  "arquivo": "https://github.com/dsbarao/dreamstasy/releases/download/app-1.1/dreamstasy.apk"
+  "tamanho": 62643,
+  "sha256": "015be048caeaa96806e30547c9ec6d40a7a1bc935a489b275177f8f98f86104c",
+  "arquivo": "https://github.com/dsbarao/dreamstasy/releases/download/app-1.2/dreamstasy.apk"
 }

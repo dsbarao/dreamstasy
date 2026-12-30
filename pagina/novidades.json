@@ -1,7 +1,7 @@
 {
   "projeto": "https://github.com/dsbarao/dreamstasy",
-  "versao": "0.12",
+  "versao": "0.13",
   "novidades": [
-    "Barra do espaço em disco na página inicial, com o livre e o total"
+    "O botão Pedir agora se chama Catálogo"
   ]
 }

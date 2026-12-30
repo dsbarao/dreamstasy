@@ -541,7 +541,7 @@ echo
 echo "Pronto! O mesmo usuário e senha valem em todos:"
 echo "   Página inicial  http://${eu:-localhost}:7777   (comece por aqui)"
 echo "   Assistir        http://${eu:-localhost}:8096"
-echo "   Pedir           http://${eu:-localhost}:5055"
+echo "   Catálogo        http://${eu:-localhost}:5055"
 echo "   Fontes de busca http://${eu:-localhost}:9696   (vem vazio: adicione as que você pode usar)"
 echo "   Downloads       http://${eu:-localhost}:8080"
 echo "   Ajustes finos   Radarr :7878, Sonarr :8989, Bazarr (legendas) :6767"
