@@ -1,10 +1,10 @@
 {
-  "versao": 1,
-  "nome": "1.0",
+  "versao": 2,
+  "nome": "1.1",
   "novidades": [
-    "Primeira versão: a página inicial no celular, com sete temas"
+    "Barra do espaço em disco, com o livre e o total"
   ],
-  "tamanho": 62643,
-  "sha256": "da9a4739e11e8667f9f9ba78c10a5fda6a841e9853334d875bbda30e7038aff4",
-  "arquivo": "https://github.com/dsbarao/dreamstasy/releases/download/app-1.0/dreamstasy.apk"
+  "tamanho": 62642,
+  "sha256": "741a7e817536b11d8265aecbd5a54ff06de766a4c5c4da5cb3bccb37bcc07d20",
+  "arquivo": "https://github.com/dsbarao/dreamstasy/releases/download/app-1.1/dreamstasy.apk"
 }

@@ -126,6 +126,7 @@ class Mundo:
             if metodo == "PUT": s.midia[nome] = corpo; s.mudou.append(nome)
             return 200, s.midia[nome]
         if r == "rootfolder": return 200, [{"path": "/dados/biblioteca/filmes", "freeSpace": 812e9, "accessible": s.acesso}]
+        if r == "diskspace": return 200, [{"path": "/", "freeSpace": 9e9, "totalSpace": 50e9}, {"path": "/dados", "freeSpace": 812e9, "totalSpace": 2e12}, {"path": "/dados/bib", "freeSpace": 1, "totalSpace": 2}]
         if r == "indexer": return 200, [{}] * s.fontes
         if r == "manualimport" and metodo == "GET" and q.get("downloadId") != "D9": return 200, s.arqs.get(q.get("downloadId"), [])
         if r == "manualimport" and metodo == "GET" and q.get("downloadId") == "D9": return 500, None

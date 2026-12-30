@@ -143,8 +143,16 @@
       <div class="programas" id="programas"></div>
     </section>
 
+    <section id="disco" hidden>
+      <div class="topo"><h2>Espaço em disco</h2></div>
+      <div class="linha">
+        <div class="par"><b></b><span class="calmo"></span></div>
+        <div class="trilho" role="progressbar" aria-label="Espaço livre no disco" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+        <p class="calmo" hidden>Está acabando: apague algo no Jellyfin.</p>
+      </div>
+    </section>
+
     <footer>
-      <p class="calmo" id="disco"></p>
       <p class="calmo" id="versao"></p>
       <button type="button" class="leve" id="sair">Sair</button>
     </footer>

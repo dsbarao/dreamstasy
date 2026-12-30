@@ -65,6 +65,7 @@ html:not([data-tema=cinema]) .programas i{position:absolute;right:12px;top:12px}
 [data-tema=nanquim] :is(#painel>section,#conta.pronta,#entrar){border-radius:3px}
 .cenario #entrar{position:relative}
 .cenario .trilho{height:14px;border-radius:5px;background:var(--preto);transform:skewX(-14deg);box-shadow:inset 0 0 0 1px var(--borda)}
+.cenario #disco{--b1:#1fae62;--b2:#9dffb0}.cenario #disco.pouco{--b1:#b3201a;--b2:#ff8a7a}.cenario #disco .trilho{height:22px}
 .cenario .trilho i{border-radius:3px;background:linear-gradient(rgba(255,255,255,.55),transparent 45%,rgba(0,0,0,.2)),linear-gradient(90deg,var(--b1),var(--b2))}
 .cenario .atalhos{gap:20px;margin-top:-34px;position:relative}
 .cenario .atalhos .ir{position:relative;height:230px;padding:0;border:4px solid var(--preto);border-radius:22px;color:#fff8e6;text-align:left;overflow:visible}

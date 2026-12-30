@@ -1,9 +1,7 @@
 {
   "projeto": "https://github.com/dsbarao/dreamstasy",
-  "versao": "0.11",
+  "versao": "0.12",
   "novidades": [
-    "Sete temas para a página inicial: o de cinema e mais seis, no botão Ajustes",
-    "App para Android, com a mesma tela: Ajustes, Baixar o app",
-    "Reiniciar o servidor não pede mais a senha de novo na página inicial"
+    "Barra do espaço em disco na página inicial, com o livre e o total"
   ]
 }

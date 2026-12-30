@@ -14,7 +14,7 @@ DESCANSO = 60               # sem ninguem olhando, para de perguntar aos program
 REPETE = 600                # intervalo minimo entre duas procuras de legenda
 trava, entrada = threading.Lock(), threading.Lock()
 olhando = threading.Event()
-estado = {"downloads": None, "legendas": None, "disco": None, "fontes": None, "programas": {}, "versao": None}
+estado = {"downloads": None, "legendas": None, "disco": None, "disco_total": None, "fontes": None, "programas": {}, "versao": None}
 NOVIDADES = os.path.join(os.path.dirname(PAGINA), "novidades.json")
 GUARDA = os.path.join(prepara.CONFIG, "inicio", "dispensados.json")
 FONTES = os.path.join(prepara.CONFIG, "inicio", "fontes.json")
@@ -169,6 +169,15 @@ def olha_novidades():
     return 86400
 
 
+def total_do_disco(caminho):
+    """Tamanho do disco onde a pasta fica: o ponto de montagem mais proximo dela. Sem resposta, a pagina mostra so o livre."""
+    try:
+        d = [x for x in c.arr("radarr", "/diskspace") if x.get("totalSpace") and (caminho + "/").startswith(x["path"].rstrip("/") + "/")]
+    except (c.Falha, KeyError, TypeError, AttributeError):
+        return None
+    return max(d, key=lambda x: len(x["path"]))["totalSpace"] if d else None
+
+
 def olha_maquina():
     vivos = {}
     for n, caminho in c.SAUDE.items():
@@ -179,7 +188,7 @@ def olha_maquina():
                 vivos[c.NOME[n]] = False
     estado["programas"] = vivos
     pasta = next((p for p in c.arr("radarr", "/rootfolder") if p.get("freeSpace") is not None), None)
-    estado["disco"] = pasta and pasta["freeSpace"]
+    estado["disco"], estado["disco_total"] = pasta and pasta["freeSpace"], pasta and total_do_disco(pasta["path"])
     estado["fontes"] = len(c.arr("radarr", "/indexer")) + len(c.arr("sonarr", "/indexer"))
     return 30
 

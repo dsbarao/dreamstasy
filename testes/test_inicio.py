@@ -86,7 +86,7 @@ class Inicio(unittest.TestCase):
         self.entra(); e = self.espera(lambda: (lambda e: e if e["downloads"] and e["legendas"] and e["disco"] and len(e["parados"]) == 10 else None)(self.ve()))
         self.assertEqual([x["situacao"] for x in e["downloads"]["lista"]], ["baixando", "parado", "fila", "baixado", "baixado"])
         self.assertEqual((e["legendas"]["total"], [x["nome"] for x in e["legendas"]["lista"]]), (4, ["Sintel", "Pioneer One"]))
-        self.assertEqual((e["disco"], e["fontes"], set(e["programas"].values())), (812e9, 4, {True}))
+        self.assertEqual((e["disco"], e["disco_total"], e["fontes"], set(e["programas"].values())), (812e9, 2e12, 4, {True}))
         t = json.dumps(e); self.assertNotIn("/dados", t)
         for n in ("radarr", "sonarr", "bazarr", "qbittorrent", "prowlarr"): self.assertNotIn(prepara.le_chave(n, self.m.config), t)
 

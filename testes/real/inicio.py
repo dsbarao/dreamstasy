@@ -37,7 +37,7 @@ def diz(t, ok, *mais):
 diz("sem entrar, nada", pag("/situacao")[0] == 401); diz("senha errada não entra", pag("/entrar", {"usuario": "pessoa", "senha": "errada"})[0] == 403)
 diz("a mesma senha entra", pag("/entrar", {"usuario": "pessoa", "senha": S})[0] == 200)
 e, i = espera(lambda: (lambda e: e if e["downloads"] and e["legendas"] and e["disco"] and e["programas"] else None)(pag("/situacao")[1]))
-diz("todos os programas acesos", e and all(e["programas"].values()) and len(e["programas"]) == 7, f"{i}s"); diz("espaço livre", e and e["disco"] > 1e9, e["disco"]); diz("avisa que faltam fontes", e["fontes"] == 0)
+diz("todos os programas acesos", e and all(e["programas"].values()) and len(e["programas"]) == 7, f"{i}s"); diz("espaço livre", e and e["disco"] > 1e9, e["disco"]); diz("tamanho do disco", e and e["disco_total"] and e["disco_total"] > e["disco"], e["disco_total"]); diz("avisa que faltam fontes", e["fontes"] == 0)
 diz("downloads", len(e["downloads"].get("lista", [])) >= 2, [(x["nome"][:20], x["situacao"], x["pct"]) for x in e["downloads"].get("lista", [])])
 diz("legendas que faltam", e["legendas"].get("total", 0) >= 1, e["legendas"])
 t = json.dumps(e); diz("nenhuma chave nem pasta na tela", not any(k in t for k in K.values()) and D not in t and "/dados" not in t)

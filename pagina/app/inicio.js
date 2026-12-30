@@ -120,6 +120,13 @@ function pintaLegendas(l, espera) {
   q.hidden = !fora.length; texto(q.querySelector("summary"), `Dispensados (${fora.length})`);
   troca(q.querySelector("ul"), fora.map(x => cria("li", "linha falta", "", cria("b", "", x.nome), botao(x, false))));
 }
+function pintaDisco(livre, total) {  // a barra e do que esta livre; servidor antigo nao diz o total e fica so o texto
+  const s = $("#disco"), t = s.querySelector(".trilho"); s.hidden = livre == null; if (s.hidden) return;
+  const pct = total > 0 ? Math.min(100, Math.max(0, livre / total * 100)) : null, pouco = livre < 20e9;
+  texto(s.querySelector("b"), tamanho(livre) + " livres"); texto(s.querySelector("span"), pct === null ? "" : "de " + tamanho(total));
+  s.classList.toggle("pouco", pouco); s.querySelector("p").hidden = !pouco; t.hidden = pct === null;
+  if (pct !== null) { t.firstChild.style.transform = `scaleX(${pct / 100})`; t.setAttribute("aria-valuenow", Math.round(pct)); }
+}
 function pintaBiblioteca(b) {  // so alguns servidores contam isto
   const s = $("#biblioteca"), [falta, cheia] = s.querySelectorAll("ul"), d = s.querySelector("details"); s.hidden = !b?.length; if (s.hidden) return;
   const soma = k => b.reduce((n, x) => n + x[k], 0), linha = x => {
@@ -197,7 +204,7 @@ function pinta(e) {
     if (v === false) caidos.push(a.dataset.nome);
     texto(a.querySelector("small"), v === false ? "não está respondendo" : PROGRAMAS.find(x => x[0] === a.dataset.nome)[2]);
   }
-  const livre = e.disco; texto($("#disco"), livre == null ? "" : tamanho(livre) + " livres para vídeos" + (livre < 20e9 ? ". Está acabando: apague algo no Jellyfin." : ""));
+  pintaDisco(e.disco, e.disco_total);
   const baixando = e.downloads?.lista?.filter(x => x.situacao === "baixando").length || 0;
   texto($("#titulo"), e.parados.some(p => p.situacao === "parado") ? "Precisa de você" : caidos.length ? caidos[0] + " parou" : baixando ? (baixando === 1 ? "1 a caminho" : baixando + " a caminho") : "Boa sessão");
 }
