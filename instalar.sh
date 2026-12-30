@@ -212,7 +212,8 @@ if [ "$modo" = --ia ]; then
   [ -f "$casa/instalado" ] || para "instale primeiro."
   [ -d "$casa/trabalho/ia" ] || para "atualize primeiro: sudo bash $casa/instalar.sh --atualizar"
   if [ "$(uname -m)" != x86_64 ] || ! grep -qw avx2 /proc/cpuinfo; then para "a IA precisa de um processador Intel ou AMD com AVX2 (de 2013 em diante, na maioria)."; fi
-  [ "$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)" -ge 7400 ] || para "a IA precisa de 8 GB de memória. O resto continua funcionando sem ela."
+  [ "$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)" -ge 7400 ] ||
+    para "a IA precisa de $([ -z "${DREAMSTASY_ENDERECO:-}" ] && echo "8 GB" || echo "um computador com 16 GB") de memória. O resto continua funcionando sem ela."
   [ -f "$casa/trabalho/ia/tradutor.gguf" ] || [ "$(livre_gb)" -ge 12 ] || para "faltam 12 GB livres para a IA."
   echo "Ligando a IA. Ela roda nesta máquina; nada do que você assiste sai daqui."
   install -o dreamstasy -g dreamstasy -m 600 /dev/null "$casa/trabalho/ia/ligada"

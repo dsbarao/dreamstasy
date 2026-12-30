@@ -4,7 +4,7 @@ Um servidor de filmes e séries que se instala sozinho: você escolhe **um usuá
 
 ![Página inicial do Dreamstasy, com dados de exemplo](imagens/pagina-inicial.png)
 
-> **Versão de teste.** Instalar, atualizar e restaurar já foram provados em um Debian 13 e em um Ubuntu 26.04 limpos. Falta testar em outros sistemas, em NAS e em ARM.
+> **Versão de teste.** Instalar, atualizar e restaurar já foram provados em um Debian 13 e em um Ubuntu 26.04 limpos. No Windows, só em um Windows 11 limpo. Falta testar em outros sistemas, em NAS e em ARM.
 
 | Programa | Para quê |
 |---|---|
@@ -21,6 +21,8 @@ Um servidor de filmes e séries que se instala sozinho: você escolhe **um usuá
 
 ## Instalar
 
+### Linux
+
 Linux (Debian ou Ubuntu; nos outros, com o Docker já instalado), 4 GB de memória e 10 GB livres.
 
 ```bash
@@ -32,12 +34,27 @@ Ele mostra um endereço. Abra no navegador, escolha usuário e senha e clique em
 
 Se algo falhar, rode de novo com o mesmo usuário e senha: o que já deu certo é mantido.
 
+### Windows
+
+Windows 11, ou Windows 10 na última versão, com 8 GB de memória e 25 GB livres.
+
+1. Baixe o [arquivo do projeto](https://github.com/dsbarao/dreamstasy/archive/refs/heads/principal.zip) e escolha **Extrair tudo**.
+2. Na pasta `windows`, abra **Instalar no Windows** e aceite o pedido de administrador. Se o Windows avisar que não conhece o arquivo, clique em **Mais informações** e **Executar assim mesmo**.
+3. Se ele pedir para reiniciar, entre de novo: a instalação continua sozinha.
+4. No navegador, escolha usuário e senha e clique em **Instalar**.
+
+- Ele cria um Linux só dele (WSL), que não vê as pastas do Windows, e liga junto com o computador, mesmo sem ninguém entrar.
+- TVs e celulares alcançam pela rede da casa. A rede precisa estar como **Particular** no Windows.
+- Os vídeos ficam em `\\wsl.localhost\Dreamstasy\srv\dreamstasy`.
+- Para atualizar, trocar a senha, guardar uma cópia, ligar a IA ou remover, abra o mesmo arquivo de novo: aparece um menu. Os comandos `sudo bash` deste texto são só para Linux.
+- A IA das legendas pede um computador com 16 GB, porque o Windows dá metade da memória ao Linux.
+
 ## Página inicial
 
 Fica em `http://ENDERECO-DO-SERVIDOR:7777`, com o mesmo usuário e senha. Só entra quem administra o Jellyfin.
 
-- **Precisa de você:** downloads que terminaram mas não entraram na biblioteca, com o motivo. Se o problema é só o nome, um clique guarda com o título certo.
-- **Downloads:** porcentagem, velocidade e tempo que falta.
+- **Precisa de você:** downloads que terminaram mas não entraram na biblioteca, com o motivo. Cada um traz os botões que servem: guardar com o título certo, usar a versão nova, procurar outra ou descartar. O repetido que o próprio programa buscou é descartado sozinho.
+- **Downloads:** porcentagem, velocidade e tempo que falta. O que você apaga no Radarr ou no Sonarr sai também do qBittorrent; o que você pôs nele à mão fica.
 - **Legendas que faltam:** quantos episódios já têm, um botão para procurar na hora e outro para dispensar o que você não quer legendar.
 - **Programas:** avisa se algum parou.
 

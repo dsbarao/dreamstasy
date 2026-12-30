@@ -1,5 +1,5 @@
 ﻿# Dreamstasy no Windows: prepara um Linux só dele (WSL) e roda ali dentro o mesmo instalador.
-# Comece por "Instalar no Windows.cmd". Depois de instalado, aceita as mesmas opções: --atualizar, --senha, --copiar, --ia, --remover...
+# Comece por "Instalar no Windows.cmd". Depois de instalado, o mesmo arquivo abre um menu; também aceita as opções --atualizar, --senha, --copiar, --ia, --remover...
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$opcoes)
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 $nome = 'Dreamstasy'; $tarefa = 'Dreamstasy'; $continua = 'Dreamstasy continua a instalar'
@@ -107,11 +107,9 @@ function Instala-Dentro([string[]]$o) { # mostra o andamento e abre a página de
     $script:codigo = $LASTEXITCODE; $ErrorActionPreference = 'Stop'
 }
 
-if ($opcoes) {
-    if (-not (Tem-Linux)) { Para 'instale primeiro.' }
-    if ($opcoes[0] -eq '--terminal') { Para 'no Windows, use a página de instalação.' }
-    Instala-Dentro $opcoes
-    if ($opcoes[0] -eq '--remover' -and $codigo -eq 0) {
+function Faz([string[]]$o) {
+    Instala-Dentro $o
+    if ($o[0] -eq '--remover' -and $codigo -eq 0) {
         Stop-ScheduledTask $tarefa -ErrorAction SilentlyContinue; Unregister-ScheduledTask $tarefa -Confirm:$false -ErrorAction SilentlyContinue
         Remove-NetFirewallRule -Name Dreamstasy -ErrorAction SilentlyContinue
         foreach ($p in $portas) { Roda "netsh interface portproxy delete v4tov4 listenport=$p listenaddress=0.0.0.0" | Out-Null }
@@ -119,8 +117,61 @@ if ($opcoes) {
         Write-Host "`nOs vídeos continuam em \\wsl.localhost\$nome\srv\dreamstasy"
         Write-Host "Para apagar TUDO, até os vídeos: wsl --unregister $nome"
     }
+}
+
+function Copia-Documentos { # o Linux não vê as pastas do Windows: a cópia sai por aqui e é conferida
+    Faz '--copiar'; if ($codigo) { return }
+    $la = Roda "wsl.exe -d $nome -u root --cd /opt/dreamstasy/copias --exec sh -c `"sha256sum `$(ls -1t copia-*.tar.gz | head -n 1)`"" | Select-Object -First 1
+    if ($la -notmatch '^([0-9a-f]{64})\s+(copia-[0-9-]+\.tar\.gz)$') { Write-Host 'A cópia ficou só no Linux: não consegui trazê-la.' -ForegroundColor Yellow; return }
+    $soma = $Matches[1]; $arq = Join-Path ([Environment]::GetFolderPath('MyDocuments')) "dreamstasy-$($Matches[2])"
+    & cmd.exe /d /c "wsl.exe -d $nome -u root --cd /opt/dreamstasy/copias --exec cat $($Matches[2]) > `"$arq`" <nul"
+    if ((Test-Path $arq) -and (Get-FileHash $arq).Hash -eq $soma) { Write-Host "`nTambém está no Windows: $arq" }
+    else { Remove-Item $arq -ErrorAction SilentlyContinue; Write-Host 'A cópia ficou só no Linux: não coube nos Documentos.' -ForegroundColor Yellow }
+}
+
+function Tem-Pronto { # depois de remover, a tarefa some e o mesmo arquivo volta a instalar
+    if (-not (Tem-Linux) -or -not (Get-ScheduledTask $tarefa -ErrorAction SilentlyContinue)) { return $false }
+    Roda "wsl.exe -d $nome -u root --cd / --exec test -f /opt/dreamstasy/instalado" | Out-Null
+    return $LASTEXITCODE -eq 0
+}
+
+function Menu {
+    :menu while ($true) {
+        Clear-Host
+        Write-Host "Dreamstasy já está instalado`n"
+        Write-Host '   1  Abrir a página inicial'
+        Write-Host '   2  Atualizar'
+        Write-Host '   3  Trocar a senha'
+        Write-Host '   4  Guardar uma cópia nos Documentos'
+        Write-Host '   5  Ligar a IA das legendas (computador com 16 GB de memória)'
+        Write-Host '   6  Desligar e apagar a IA'
+        Write-Host '   7  Remover'
+        $r = (Read-Host "`nDigite o número, ou Enter para sair").Trim(); Write-Host ''
+        switch ($r) {
+            '' { return }
+            '1' { Start-Process 'http://localhost:7777'; return }
+            '2' { Faz '--atualizar' }
+            '3' { Faz '--senha' }
+            '4' { Copia-Documentos }
+            '5' { Faz '--ia' }
+            '6' { Faz '--sem-ia' }
+            '7' {
+                if ((Read-Host 'Remover o Dreamstasy? Os vídeos ficam. Digite remover, ou Enter para desistir').Trim() -ne 'remover') { continue menu }
+                Faz '--remover'; if ($codigo -eq 0) { Read-Host "`nAperte Enter para fechar" | Out-Null; return }
+            }
+            default { continue menu }
+        }
+        Read-Host "`nAperte Enter para voltar" | Out-Null
+    }
+}
+
+if ($opcoes) {
+    if (-not (Tem-Linux)) { Para 'instale primeiro.' }
+    if ($opcoes[0] -eq '--terminal') { Para 'no Windows, use a página de instalação.' }
+    Faz $opcoes
     exit $codigo
 }
+if (Tem-Pronto) { Menu; exit 0 }
 
 Write-Host "Dreamstasy no Windows`n"
 Write-Host 'Conferindo o computador'
