@@ -96,9 +96,13 @@ function Instala-Dentro([string[]]$o) { # mostra o andamento e abre a página de
     $aqui = if ($o -and $o[0] -in '--atualizar', '--copiar', '--ia', '--sem-ia', '--senha', '--remover', '--voltar') { '/opt/dreamstasy' } else { '/opt/pacote' }
     foreach ($x in $o) { if ($x -notmatch '^[A-Za-z0-9._/-]+$') { Para "não entendi: $x" } }
     $ErrorActionPreference = 'Continue'
-    & wsl.exe -d $nome -u root --cd / --exec env "DREAMSTASY_ENDERECO=$ip" bash -c 'exec bash $0 $* 2>&1' "$aqui/instalar.sh" @o | ForEach-Object {
-        Write-Host $_
-        if ($_ -match "^\s+http://[^ ]+:7700/#([A-Z2-9]{8})\s*$") { Start-Process "http://localhost:7700/#$($Matches[1])" }
+    if ($o -and $o[0] -ne '--senha') { # sem página: o Linux fala direto com a janela, para as perguntas aparecerem
+        & wsl.exe -d $nome -u root --cd / --exec env "DREAMSTASY_ENDERECO=$ip" bash "$aqui/instalar.sh" @o
+    } else {
+        & wsl.exe -d $nome -u root --cd / --exec env "DREAMSTASY_ENDERECO=$ip" bash -c 'exec bash $0 $* 2>&1' "$aqui/instalar.sh" @o | ForEach-Object {
+            Write-Host "$_`r" # com o wsl aberto, a janela não volta sozinha ao começo da linha
+            if ($_ -match "^\s+http://[^ ]+:7700/#([A-Z2-9]{8})\s*$") { Start-Process "http://localhost:7700/#$($Matches[1])" }
+        }
     }
     $script:codigo = $LASTEXITCODE; $ErrorActionPreference = 'Stop'
 }
