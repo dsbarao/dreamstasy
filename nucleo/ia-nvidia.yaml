@@ -1,0 +1,8 @@
+# entra junto com o compose.yaml quando a IA usa uma placa NVIDIA
+services:
+  traduz:
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda-v1.2.0@sha256:e9f4537d3414ae273e082ca8c75fef8f317d741d4e81a86dc43316c1b2110e33
+    devices: ["nvidia.com/gpu=all"]
+  ouve:
+    image: ghcr.io/ggml-org/whisper.cpp:main-cuda@sha256:730399be568c4c38e9acb4ca138d6ad179ad56b459d6de214e0401aec151d46e
+    devices: ["nvidia.com/gpu=all"]

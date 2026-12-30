@@ -34,7 +34,7 @@ class Pagina(unittest.TestCase):
 
     def test_caminho_feliz_e_segredos(self):
         self.assertEqual(self.pede("/instalar", {"usuario": U, "senha": S})[0], 200)
-        self.assertEqual([self.p.stdout.readline(), self.p.stdout.readline()], [U + "\n", S + "\n"])
+        self.assertEqual([self.p.stdout.readline() for _ in range(3)], [U + "\n", S + "\n", "nao\n"])
         self.assertEqual(self.pede("/instalar", {"usuario": U, "senha": S})[0], 409)
         e = self.diz("1/5 Conferindo a máquina", "4/5 Baixando", "  [ok] Radarr baixado", "linha estranha chave=0123456789abcdef", S)
         self.assertEqual((e["fase"], e["etapa"], e["avanco"], e["programas"]), ("instalando", "4", 3, {"Radarr": "baixado"}))
@@ -59,6 +59,22 @@ class Pagina(unittest.TestCase):
         self.assertEqual(self.pede("/instalar", {"usuario": U, "senha": S}, cab={"Content-Type": "text/plain"})[0], 400)
         for c in ("/../nucleo/configura.py", "/pagina.py", "/index.html"): self.assertEqual(self.pede(c)[0], 404)
         self.assertEqual(self.pede("/situacao")[1]["fase"], "formulario")
+
+    def test_escolha_da_ia(self):
+        self.assertEqual(self.pede("/situacao")[1]["placa"]["tipo"], "nao")
+        self.pede("/instalar", {"usuario": U, "senha": S, "ia": True})                 # sem placa, pedir nao adianta
+        self.assertEqual([self.p.stdout.readline() for _ in range(3)][2], "nao\n")
+        for quer, sai in ((True, "sim\n"), (False, "nao\n")):
+            self.tearDown(); os.environ.update(DS_PLACA="nvidia", DS_PLACA_NOME="RTX 3060")
+            try: self.setUp()
+            finally: del os.environ["DS_PLACA"], os.environ["DS_PLACA_NOME"]
+            self.assertEqual(self.pede("/situacao")[1]["placa"], {"tipo": "nvidia", "nome": "RTX 3060", "motivo": ""})
+            self.assertEqual(self.pede("/instalar", {"usuario": U, "senha": S, "ia": "sim"})[0], 400)
+            self.assertEqual(self.pede("/instalar", {"usuario": U, "senha": S, "ia": quer})[0], 200)
+            self.assertEqual([self.p.stdout.readline() for _ in range(3)][2], sai)
+        e = self.diz("   Ligando a IA das legendas. Baixando os programas dela; pode demorar.")
+        self.assertEqual((e["fase"], e["etapa"]), ("instalando", "6"))
+        e = self.diz("   A IA não foi ligada: a placa NVIDIA não respondeu.", "fim 0"); self.assertEqual((e["fase"], e["ia"], e["erro"]), ("pronto", "a placa NVIDIA não respondeu.", ""))
 
     def test_modo_senha_entrega_so_a_senha(self):
         self.tearDown(); self.setUp("--senha")

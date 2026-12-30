@@ -1,7 +1,7 @@
 """Pagina de instalacao. Roda sem poder de administrador e so sabe fazer uma coisa: entregar usuario e senha ao instalador.
 
 Entrada: a 1a linha e o codigo de uso unico; depois, o que o instalador escreve; "fim 0" ou "fim 1" encerra cada tentativa.
-Saida: "pronta" ao abrir; depois, duas linhas (usuario e senha) a cada pedido. No modo --senha, so a senha nova."""
+Saida: "pronta" ao abrir; depois, tres linhas (usuario, senha e "sim" ou "nao" para a IA) a cada pedido. No modo --senha, so a senha nova."""
 import base64, hashlib, hmac, json, os, re, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -13,12 +13,13 @@ ESPERA_FINAL = float(os.environ.get("DS_ESPERA_FINAL", "30"))
 trava = threading.Lock()
 visto = threading.Event()
 modo = "senha" if sys.argv[2:] == ["--senha"] else "instalar"
-estado = {"modo": modo, "fase": "formulario", "etapa": "", "avanco": 0, "agora": "", "programas": {}, "erro": "", "endereco": ""}
+estado = {"modo": modo, "fase": "formulario", "etapa": "", "avanco": 0, "agora": "", "programas": {}, "erro": "", "endereco": "", "ia": "",
+          "placa": {"tipo": os.environ.get("DS_PLACA") or "nao", "nome": os.environ.get("DS_PLACA_NOME", ""), "motivo": os.environ.get("DS_PLACA_MOTIVO", "")}}
 codigo = ""
 
 
 def recomeca(fase):
-    estado.update(fase=fase, etapa="", avanco=0, agora="", programas={}, erro="", endereco="")
+    estado.update(fase=fase, etapa="", avanco=0, agora="", programas={}, erro="", endereco="", ia="")
 
 
 def le_linha(t):
@@ -32,6 +33,12 @@ def le_linha(t):
         estado["avanco"] += 1
     elif m := re.fullmatch(r"   (Instalando o Docker .+|Esperando .+)", t):
         estado["agora"] = m[1]
+    elif m := re.fullmatch(r"   (Ligando a IA das legendas\. .+)", t):
+        estado["etapa"], estado["agora"] = "6", m[1]
+    elif t == "   IA das legendas ligada na sua placa de vídeo.":
+        estado["ia"] = "ligada"
+    elif m := re.fullmatch(r"   A IA não foi ligada: (.+)", t):
+        estado["ia"] = m[1]
     elif m := re.fullmatch(r"  \[ok\] (.+)", t):
         estado["agora"] = m[1]
         estado["avanco"] += 1
@@ -107,7 +114,8 @@ class Pagina(BaseHTTPRequestHandler):
                 raise ValueError
             d = json.loads(self.rfile.read(n))
             u, s = d["usuario"] if modo == "instalar" else "pessoa", d["senha"]
-            if not isinstance(u, str) or not isinstance(s, str):
+            ia = d.get("ia", False)
+            if not isinstance(u, str) or not isinstance(s, str) or type(ia) is not bool:
                 raise ValueError
         except (ValueError, KeyError, TypeError):
             return self.fala(400, {"erro": "O pedido chegou incompleto."})
@@ -117,7 +125,8 @@ class Pagina(BaseHTTPRequestHandler):
             if estado["fase"] not in ("formulario", "erro"):
                 return self.fala(409, {"erro": "Já começou."})
             recomeca("instalando")
-            print(*([u, s] if modo == "instalar" else [s]), sep="\n", flush=True)
+            ia = "sim" if ia and estado["placa"]["tipo"] != "nao" else "nao"
+            print(*([u, s, ia] if modo == "instalar" else [s]), sep="\n", flush=True)
         self.fala(200, {})
 
 

@@ -62,6 +62,16 @@ button:disabled{opacity:.6;cursor:default}
 .leve{all:unset;cursor:pointer;color:var(--texto);text-decoration:underline;text-underline-offset:3px;font-size:15px;margin:-6px 0 18px;display:inline-block;padding:4px 0}
 .leve:focus-visible{outline:3px solid var(--lampada);outline-offset:2px}
 .erro{background:#3b0d15;border:1.5px solid #ff8f8f;border-radius:8px;padding:12px 14px;margin:0 0 16px;color:#ffdcdc;overflow-wrap:anywhere}
+fieldset{border:0;padding:0;margin:4px 0 18px;min-width:0}
+legend{font-weight:600;padding:0;margin:0 0 2px}
+.cartas{display:grid;gap:10px;margin-top:10px}
+.carta{display:grid;grid-template-columns:22px 1fr;gap:12px;align-items:start;margin:0;padding:12px 14px;border:1.5px solid #7a4152;border-radius:8px;background:#2a1019;cursor:pointer;font-weight:400}
+.carta:has(:checked){border-color:var(--lampada);background:#3a1522}
+.carta:focus-within{outline:3px solid var(--lampada);outline-offset:2px}
+.carta input{width:20px;height:20px;margin:3px 0 0;padding:0;accent-color:var(--lampada);outline:0}
+.carta small{display:block;font-size:15px;line-height:1.4;color:var(--calmo)}
+.selo{font-size:13px;font-weight:700;background:var(--lampada);color:var(--tinta);border-radius:4px;padding:1px 7px;margin-left:6px;white-space:nowrap}
+.sem-ia{margin:10px 0 0;padding:12px 14px;border:1.5px dashed #7a4152;border-radius:8px;font-size:15px}
 .aviso{font-size:14px;color:var(--calmo);margin:14px 0 0}
 
 /* programas */
@@ -141,6 +151,15 @@ a{color:#ffc2d0}
         <input id="outra" type="password" autocomplete="new-password" maxlength="128" required></div>
       </div>
       <button type="button" class="leve" id="mostrar" aria-pressed="false">Mostrar a senha</button>
+      <fieldset id="bloco-ia" hidden>
+        <legend>Legendas com IA</legend>
+        <p class="dica">Quando não existe legenda em português, uma IA traduz a original ou escreve ouvindo o vídeo. Ela roda no computador onde você está instalando: é de graça e nada sai dele.</p>
+        <div class="cartas" id="ia-opcoes">
+          <label class="carta"><input type="radio" name="ia" value="sim"><span><b>Com IA</b><b class="selo">Recomendado</b><small id="ia-sim"></small></span></label>
+          <label class="carta"><input type="radio" name="ia" value="nao"><span><b>Sem IA</b><small>As legendas prontas são buscadas do mesmo jeito. Dá para ligar a IA depois.</small></span></label>
+        </div>
+        <p class="sem-ia" id="ia-nao" hidden></p>
+      </fieldset>
       <button id="instalar">Instalar</button>
       <p class="aviso" id="aviso">Ao baixar por torrent, você também envia o arquivo a outras pessoas e responde pelo que compartilha.</p>
     </form>
@@ -158,6 +177,7 @@ a{color:#ffc2d0}
         <a class="ir segundo" data-porta="5055" target="_blank" rel="noreferrer">Pedir<small>Seerr</small></a>
       </div>
       <p id="escolha"><b>Falta uma escolha sua:</b> os pedidos só baixam depois que você adicionar fontes de busca no <a data-porta="9696" target="_blank" rel="noreferrer">Prowlarr</a>. Use só as que você tem direito de usar.</p>
+      <p id="ia-fim" hidden></p>
       <p class="endereco" id="endereco" hidden></p>
       <details><summary>Outros programas</summary><ul>
         <li><a data-porta="8080" target="_blank" rel="noreferrer">qBittorrent</a>: downloads</li>
@@ -177,11 +197,11 @@ a{color:#ffc2d0}
 "use strict";
 const $ = s => document.querySelector(s), telas = ["codigo", "formulario", "instalando", "pronto", "sumiu"];
 const PROGRAMAS = [["Jellyfin", "assistir"], ["Seerr", "pedir"], ["Radarr", "filmes"], ["Sonarr", "séries"], ["Bazarr", "legendas"], ["Prowlarr", "fontes de busca"], ["qBittorrent", "downloads"], ["Página inicial", "tudo num lugar só"]];
-const ETAPAS = {1: "Conferindo a máquina", 2: "Conferindo a máquina", 3: "Preparando", 4: "Baixando os programas", 5: "Ligando um no outro"};
+const ETAPAS = {1: "Conferindo a máquina", 2: "Conferindo a máquina", 3: "Preparando", 4: "Baixando os programas", 5: "Ligando um no outro", 6: "Ligando a IA"};
 const ETAPAS_SENHA = {1: "Conferindo os programas", 2: "Trocando a senha"};
 let troca = false, PASSOS = 47;
 const tracos = [...document.querySelectorAll(".yume path")];
-let codigo = "", tela = "", falhas = 0, relogio = 0;
+let codigo = "", tela = "", falhas = 0, relogio = 0, placa = null;
 
 const guarda = v => { try { v ? sessionStorage.setItem("codigo", v) : sessionStorage.removeItem("codigo"); } catch {} };
 const lembra = () => { try { return sessionStorage.getItem("codigo") || ""; } catch { return ""; } };
@@ -219,8 +239,17 @@ function viraTroca() {
   $("#escolha").hidden = true;
 }
 
+function ofereceIa(p) {
+  if (placa || troca || !p) return;
+  placa = p; const da = p.tipo !== "nao"; $("#bloco-ia").hidden = false;
+  $("#ia-opcoes").hidden = !da; $("#ia-nao").hidden = da; $(`[name=ia][value=${da ? "sim" : "nao"}]`).checked = true;
+  $("#ia-sim").textContent = `Sua placa de vídeo (${p.nome}) dá conta: poucos minutos por vídeo. Baixa mais ${p.tipo === "nvidia" ? 11 : 6} GB.`;
+  $("#ia-nao").textContent = `Este computador fica sem a IA. ${p.motivo} É preciso uma placa igual ou melhor que a RTX 2060 de 6 GB. O resto funciona normalmente, e as legendas prontas são buscadas do mesmo jeito.`;
+}
+
 function pinta(e) {
   if (e.modo === "senha" && !troca) viraTroca();
+  ofereceIa(e.placa);
   if (e.fase === "formulario" || e.fase === "erro") {
     neon(e.fase === "erro" ? Math.min(12, Math.floor(e.avanco * 13 / PASSOS)) : 13);
     if (tela !== "formulario") { avisa("formulario", e.erro); $("#instalar").disabled = false; }
@@ -232,6 +261,7 @@ function pinta(e) {
     neon(13);
     for (const a of document.querySelectorAll("[data-porta]")) a.href = `http://${location.hostname}:${a.dataset.porta}`;
     if (e.endereco) { $("#endereco").textContent = `Para assistir na TV ou no celular, use o endereço http://${e.endereco}:8096`; $("#endereco").hidden = false; }
+    if (e.ia) { $("#ia-fim").textContent = e.ia === "ligada" ? "A IA das legendas está ligada. Ela ainda baixa cerca de 6 GB sozinha; acompanhe na página inicial." : `A IA não foi ligada: ${e.ia} O resto está pronto.`; $("#ia-fim").hidden = false; }
     mostra("pronto", troca ? "Senha trocada" : "Pronto. Boa sessão!");
     guarda(""); return false;
   }
@@ -270,7 +300,7 @@ $("#tela-formulario").addEventListener("submit", async ev => {
   if ($("#senha").value !== $("#outra").value) { avisa("formulario", "As duas senhas ficaram diferentes."); $("#outra").focus(); return; }
   avisa("formulario"); $("#instalar").disabled = true;
   try {
-    const [cod, r] = await chama("instalar", {usuario: troca ? "" : $("#usuario").value, senha: $("#senha").value});
+    const [cod, r] = await chama("instalar", {usuario: troca ? "" : $("#usuario").value, senha: $("#senha").value, ia: $("[name=ia]:checked")?.value === "sim"});
     if (cod === 403) return pedeCodigo(r.erro);
     if (cod === 200) { $("#senha").value = $("#outra").value = ""; if ($("#senha").type === "text") $("#mostrar").click(); }
     if (cod === 200 || cod === 409) return acompanha();

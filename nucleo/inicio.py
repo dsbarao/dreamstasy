@@ -17,6 +17,7 @@ estado = {"downloads": None, "legendas": None, "disco": None, "fontes": None, "p
 NOVIDADES = os.path.join(os.path.dirname(PAGINA), "novidades.json")
 GUARDA = os.path.join(prepara.CONFIG, "inicio", "dispensados.json")
 FONTES = os.path.join(prepara.CONFIG, "inicio", "fontes.json")
+PLACA = os.path.join(prepara.CONFIG, "inicio", "placa.json")     # o instalador diz se a IA serve para este computador
 TELA = os.path.join(prepara.CONFIG, "legendas", "tela.json")
 sessoes, erradas = {}, {}   # resumo do cookie -> ultimo uso; endereco -> (quantas, quando)
 ultimo_olhar = 0.0
@@ -406,7 +407,12 @@ class Inicio(BaseHTTPRequestHandler):
         falta = max(0, int(procurou + REPETE - time.time()))
         a = ajudante()
         a = {k: a.get(k) for k in ("ia", "agora", "conferindo", "certas", "corrigidas")} | {"feitas": len(a.get("filmes") or []) + len(a.get("episodios") or [])} if a else None
-        self.fala(200, dict(estado, ajudante=a, parados=parados.resumo(), espera_procura=falta))
+        try:
+            with open(PLACA, encoding="utf-8") as f:
+                p = json.load(f)
+        except (OSError, ValueError):
+            p = None
+        self.fala(200, dict(estado, ajudante=a, placa=p, parados=parados.resumo(), espera_procura=falta))
 
     do_HEAD = do_GET
 

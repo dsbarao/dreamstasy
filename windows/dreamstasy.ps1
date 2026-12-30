@@ -143,7 +143,7 @@ function Menu {
         Write-Host '   2  Atualizar'
         Write-Host '   3  Trocar a senha'
         Write-Host '   4  Guardar uma cópia nos Documentos'
-        Write-Host '   5  Ligar a IA das legendas (computador com 16 GB de memória)'
+        Write-Host '   5  Ligar a IA das legendas (placa RTX 2060 de 6 GB ou melhor)'
         Write-Host '   6  Desligar e apagar a IA'
         Write-Host '   7  Remover'
         $r = (Read-Host "`nDigite o número, ou Enter para sair").Trim(); Write-Host ''

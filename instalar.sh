@@ -2,7 +2,7 @@
 # Dreamstasy: instala, repete ou remove.
 #   sudo bash instalar.sh              abre a página de instalação
 #   sudo bash instalar.sh --terminal   instala por aqui mesmo; pode rodar de novo com a mesma senha
-#   sudo bash instalar.sh --entrada    igual, lendo usuário e senha da entrada (duas linhas)
+#   sudo bash instalar.sh --entrada    igual, lendo da entrada usuário, senha e, se quiser a IA, "sim" (uma linha cada)
 #   sudo bash instalar.sh --senha      abre a página de trocar a senha (também aceita --terminal ou --entrada depois)
 #   sudo bash /opt/dreamstasy/instalar.sh --atualizar  baixa a versão nova e troca; se algo falhar, volta sozinho à de antes
 #   sudo bash instalar.sh --copiar [pasta]      guarda logins e ajustes em um arquivo
@@ -55,8 +55,9 @@ if [ -z "$modo$jeito" ] || [ "$modo$jeito" = --senha ]; then
   chmod 755 "$tmp"; install -d "$tmp/pagina" "$tmp/nucleo"
   install -m 644 "$aqui"/pagina/pagina.py "$aqui"/pagina/index.html "$tmp/pagina/"
   install -m 644 "$aqui"/nucleo/*.py "$tmp/nucleo/"
+  { read -r placa; read -r placa_nome; read -r placa_motivo; } < <(bash "$aqui/nucleo/placa.sh") || true
   codigo=$(head -c 600 /dev/urandom | LC_ALL=C tr -dc 'A-HJ-NP-Z2-9' | cut -c1-8)
-  coproc PAGINA { exec setpriv --reuid=65534 --regid=65534 --clear-groups --no-new-privs --inh-caps=-all --bounding-set=-all python3 -B "$tmp/pagina/pagina.py" "$porta" "${modo:-instalar}"; }
+  coproc PAGINA { exec setpriv --reuid=65534 --regid=65534 --clear-groups --no-new-privs --inh-caps=-all --bounding-set=-all env "DS_PLACA=$placa" "DS_PLACA_NOME=$placa_nome" "DS_PLACA_MOTIVO=$placa_motivo" python3 -B "$tmp/pagina/pagina.py" "$porta" "${modo:-instalar}"; }
   pid=$PAGINA_PID
   exec 8>&"${PAGINA[1]}" 7<&"${PAGINA[0]}"; eval "exec ${PAGINA[1]}>&- ${PAGINA[0]}<&-"
   echo "$codigo" >&8; r=""; read -r r <&7 || true
@@ -77,8 +78,9 @@ if [ -z "$modo$jeito" ] || [ "$modo$jeito" = --senha ]; then
     runuser -u "$SUDO_USER" -- env XDG_RUNTIME_DIR="$d" DBUS_SESSION_BUS_ADDRESS="unix:path=$d/bus" xdg-open "http://localhost:$porta/#$codigo" >/dev/null 2>&1 7<&- 8>&- &
   fi
   if [ -z "$modo" ]; then faz=(--entrada); else faz=("$modo" --entrada); fi
-  while { [ -n "$modo" ] || IFS= read -r usuario <&7; } && IFS= read -r senha <&7; do
-    c=0; { [ -n "$modo" ] || printf '%s\n' "$usuario"; printf '%s\n' "$senha"; } | bash "$aqui/instalar.sh" "${faz[@]}" 2>&1 7<&- 8>&- | tee -p /dev/stderr 2>&8 || c=1 # a página recebe pelo 2: o bash fecha o 8 ao abrir outro programa
+  quer_ia=nao
+  while { [ -n "$modo" ] || IFS= read -r usuario <&7; } && IFS= read -r senha <&7 && { [ -n "$modo" ] || IFS= read -r quer_ia <&7; }; do
+    c=0; { [ -n "$modo" ] || printf '%s\n' "$usuario"; printf '%s\n%s\n' "$senha" "$quer_ia"; } | bash "$aqui/instalar.sh" "${faz[@]}" 2>&1 7<&- 8>&- | tee -p /dev/stderr 2>&8 || c=1 # a página recebe pelo 2: o bash fecha o 8 ao abrir outro programa
     unset senha; echo "fim $c" >&8
     [ "$c" = 1 ] || { exec 8>&-; echo; echo "A página fecha sozinha em instantes."; wait "$pid" || true; exit 0; }
     echo "Tente de novo pela página."
@@ -144,9 +146,15 @@ if [ "$modo" != --conferir ]; then
 fi
 # ---- cópia, volta e prova ----
 copias=$casa/copias; marca=$casa/atualizando; desligado=""; copia=""
-com_ia() { [ ! -f "$casa/trabalho/ia/ligada" ] || echo --profile ia; }
+com_ia() { # pasta da versão: liga a IA e, se for o caso, a parte que usa a placa de vídeo
+  local t; [ -f "$casa/trabalho/ia/ligada" ] || return 0
+  t=$(head -c 10 "$casa/trabalho/ia/ligada" | tr -d '\0\n')
+  case "$t" in nvidia|amd) [ ! -f "$1/nucleo/ia-$t.yaml" ] || echo "-f $1/nucleo/ia-$t.yaml" ;; esac
+  echo --profile ia
+}
+DS_GRUPO_PLACA=$(stat -c %g /dev/dri/renderD128 2>/dev/null || echo 0); export DS_GRUPO_PLACA
 # shellcheck disable=SC2046
-dc() { docker compose --project-directory "$casa" --env-file "$casa/ajustes.env" -f "$casa/compose.yaml" $(com_ia) "$@"; }
+dc() { docker compose --project-directory "$casa" --env-file "$casa/ajustes.env" -f "$casa/compose.yaml" $(com_ia "$casa") "$@"; }
 
 # se a vez anterior foi interrompida, o configurador dela pode continuar vivo e atrapalhar este
 tira_sobra() { docker ps -aq --filter label=com.docker.compose.project=dreamstasy --filter label=com.docker.compose.service=configura | xargs -r docker rm -f >/dev/null; }
@@ -208,25 +216,58 @@ if [ -f "$marca" ]; then
 fi
 [ "$modo" != --voltar ] || exit 0
 
+conta_placa() { # deixa para a página inicial o que ela pode dizer sobre a IA neste computador
+  local t n m; { read -r t; read -r n; read -r m; } < <(bash "$casa/nucleo/placa.sh") || true
+  install -o dreamstasy -g dreamstasy -m 600 /dev/null "$casa/config/inicio/placa.json"
+  printf '{"pode": %s, "placa": "%s", "motivo": "%s", "windows": %s}\n' "$([ "$t" = nao ] && echo false || echo true)" "$n" "$m" "$([ -e /dev/dxg ] && echo true || echo false)" > "$casa/config/inicio/placa.json"
+}
+poe_nvidia() { # o kit oficial que deixa o Docker usar a placa; ele não mexe nos outros programas
+  local v; v=$(docker version --format '{{.Server.Version}}' 2>/dev/null)
+  [ "$(printf '%s\n28.3\n' "$v" | sort -V | head -1)" = 28.3 ] || para "atualize o Docker (28.3 ou mais novo) para usar a placa NVIDIA."
+  if ! command -v nvidia-ctk >/dev/null; then
+    command -v apt-get >/dev/null || para "instale o programa nvidia-container-toolkit e tente de novo."
+    echo "   Instalando o kit oficial da NVIDIA"
+    install -d -m 755 /etc/apt/keyrings
+    curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey -o /etc/apt/keyrings/nvidia-container-toolkit.asc || para "o kit da NVIDIA não foi baixado. Confira a internet e tente de novo."
+    chmod a+r /etc/apt/keyrings/nvidia-container-toolkit.asc
+    # shellcheck disable=SC2016
+    echo 'deb [signed-by=/etc/apt/keyrings/nvidia-container-toolkit.asc] https://nvidia.github.io/libnvidia-container/stable/deb/$(ARCH) /' > /etc/apt/sources.list.d/nvidia-container-toolkit.list
+    { apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y nvidia-container-toolkit; } >/dev/null 2>&1 || para "o kit da NVIDIA não foi instalado. Tente de novo."
+  fi
+  systemctl restart nvidia-cdi-refresh.service >/dev/null 2>&1 || true
+  [ -s /var/run/cdi/nvidia.yaml ] || { install -d /var/run/cdi; PATH=$PATH:/usr/lib/wsl/lib nvidia-ctk cdi generate --output=/var/run/cdi/nvidia.yaml >/dev/null 2>&1; } || para "a placa NVIDIA não respondeu."
+}
 if [ "$modo" = --ia ]; then
   [ -f "$casa/instalado" ] || para "instale primeiro."
   [ -d "$casa/trabalho/ia" ] || para "atualize primeiro: sudo bash $casa/instalar.sh --atualizar"
-  if [ "$(uname -m)" != x86_64 ] || ! grep -qw avx2 /proc/cpuinfo; then para "a IA precisa de um processador Intel ou AMD com AVX2 (de 2013 em diante, na maioria)."; fi
-  [ "$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)" -ge 7400 ] ||
-    para "a IA precisa de $([ -z "${DREAMSTASY_ENDERECO:-}" ] && echo "8 GB" || echo "um computador com 16 GB") de memória. O resto continua funcionando sem ela."
-  [ -f "$casa/trabalho/ia/tradutor.gguf" ] || [ "$(livre_gb)" -ge 12 ] || para "faltam 12 GB livres para a IA."
-  echo "Ligando a IA. Ela roda nesta máquina; nada do que você assiste sai daqui."
-  install -o dreamstasy -g dreamstasy -m 600 /dev/null "$casa/trabalho/ia/ligada"
-  if ! { baixa_ia && liga_tudo; }; then rm -f "$casa/trabalho/ia/ligada"; para "a IA não ligou. O resto continua como estava."; fi
-  echo "Pronto. Faltam baixar cerca de 6 GB; isso continua sozinho e aparece na página inicial."
-  echo "Sem placa de vídeo, um episódio leva de alguns minutos a uma hora, conforme o processador."
+  { read -r placa; read -r placa_nome; read -r placa_motivo; } < <(bash "$casa/nucleo/placa.sh") || true
+  antes=desligada; [ ! -f "$casa/trabalho/ia/ligada" ] || antes=$(head -c 10 "$casa/trabalho/ia/ligada")
+  if [ "$placa" = nao ]; then
+    [ "$antes" = desligada ] || { echo "A IA já está ligada."; exit 0; }
+    para "$placa_motivo A IA precisa de uma placa de vídeo igual ou melhor que a RTX 2060 de 6 GB. O resto funciona normalmente sem ela."
+  fi
+  precisa=12; [ "$placa" != nvidia ] || precisa=25
+  [ "$antes" = "$placa" ] || [ "$(livre_gb)" -ge "$precisa" ] || para "faltam $precisa GB livres para a IA."
+  echo "Ligando a IA na sua $placa_nome. Tudo roda neste computador; nada do que você assiste sai daqui."
+  volta_ia() { # deixa como estava antes de tentar
+    dc rm -sf traduz ouve >/dev/null 2>&1 || true
+    if [ "$antes" = desligada ]; then rm -f "$casa/trabalho/ia/ligada"; else printf '%s' "$antes" > "$casa/trabalho/ia/ligada"; liga_tudo || true; fi
+  }
+  [ "$placa" != nvidia ] || poe_nvidia
+  install -o dreamstasy -g dreamstasy -m 600 /dev/null "$casa/trabalho/ia/ligada"; printf '%s' "$placa" > "$casa/trabalho/ia/ligada"
+  baixa_ia || { volta_ia; para "os programas da IA não foram baixados. Confira a internet e tente de novo."; }
+  # prova que o programa enxerga a placa antes de dizer que deu certo
+  ve=$(dc run --rm -T --no-deps --entrypoint /app/llama-server traduz --list-devices 2>/dev/null </dev/null) || true
+  grep -qE '^ *(CUDA|Vulkan)[0-9]+: ' <<<"$ve" && ! grep -qi 'llvmpipe' <<<"$ve" || { volta_ia; para "a IA não conseguiu usar a sua $placa_nome. O resto continua como estava."; }
+  liga_tudo || { volta_ia; para "a IA não ligou. O resto continua como estava."; }
+  echo "Pronto. Faltam cerca de 6 GB, que baixam sozinhos; acompanhe na página inicial."
   exit 0
 fi
 if [ "$modo" = --sem-ia ]; then
   [ -f "$casa/trabalho/ia/ligada" ] || { echo "A IA já está desligada."; exit 0; }
   dc rm -sf traduz ouve >/dev/null 2>&1 || para "a IA não desligou."
   rm -f "$casa/trabalho/ia/ligada" "$casa"/trabalho/ia/{tradutor.gguf,ouvido.bin}{,.parte}; rm -rf "${casa:?}"/trabalho/ia/ouvir/*
-  sed -n 's/^ *image: *\(ghcr.io.*\)/\1/p' "$casa/compose.yaml" | sed 's/:[^@/]*@/@/' | xargs -r docker image rm >/dev/null 2>&1 || true
+  cat "$casa/compose.yaml" "$casa"/nucleo/ia-*.yaml 2>/dev/null | sed -n 's/^ *image: *\(ghcr.io\/ggml-org.*\)/\1/p' | sed 's/:[^@/]*@/@/' | xargs -r docker image rm >/dev/null 2>&1 || true
   echo "IA desligada e apagada. As legendas que ela fez continuam."
   exit 0
 fi
@@ -310,7 +351,7 @@ poe_arquivos() {
   [ "$aqui" != "$casa" ] || return 0
   rm -rf "$casa/nucleo" "$casa/pagina"
   install -d "$casa/nucleo" "$casa/pagina"
-  install -m 644 "$aqui"/nucleo/*.{py,sh,npz,txt} "$casa/nucleo/"
+  install -m 644 "$aqui"/nucleo/*.{py,sh,npz,txt,yaml} "$casa/nucleo/"
   install -m 644 "$aqui/pagina/pagina.py" "$aqui"/pagina/*.html "$aqui/pagina/novidades.json" "$casa/pagina/"
   install -m 644 "$aqui/compose.yaml" "$aqui/versao" "$casa/"
   install -m 755 "$aqui/instalar.sh" "$casa/"
@@ -330,7 +371,7 @@ poe_pastas() { # pasta dos vídeos
 baixa_de() { # compose.yaml de onde vêm as versões
   local n
   for n in 1 2 3; do
-    ! docker compose --project-directory "$casa" --env-file "$2" -f "$1" $(com_ia) --profile configura pull --quiet --policy missing 2>"$casa/ultimo-erro.log" || { rm -f "$casa/ultimo-erro.log"; return 0; }
+    ! docker compose --project-directory "$casa" --env-file "$2" -f "$1" $(com_ia "$(dirname "$1")") --profile configura pull --quiet --policy missing 2>"$casa/ultimo-erro.log" || { rm -f "$casa/ultimo-erro.log"; return 0; }
     [ "$n" -lt 3 ] || para "o download não terminou. Nada foi alterado; rode de novo para continuar. Detalhes em $casa/ultimo-erro.log"
     sleep 5
   done
@@ -369,7 +410,7 @@ if [ "$modo" = --restaurar ]; then
   confere_maquina; confere_maquina_docker; novos_dados=$dados
   poe_docker; poe_usuario; poe_pastas "$dados"
   echo "2/4 Baixando os programas da versão da cópia ($(tar -xOzf "$arq" versao))"
-  d=$(mktemp -d); tar -C "$d" -xzf "$arq" compose.yaml ajustes.env; baixa_de "$d/compose.yaml" "$d/ajustes.env"; rm -rf "$d"
+  d=$(mktemp -d); tar -C "$d" -xzf "$arq" compose.yaml ajustes.env nucleo; baixa_de "$d/compose.yaml" "$d/ajustes.env"; rm -rf "$d"
   sem_interrupcao
   if [ -f "$casa/instalado" ]; then
     echo "3/4 Guardando o que há agora"
@@ -411,14 +452,14 @@ if [ "$modo" = --atualizar ]; then
   echo "3/4 Guardando uma cópia"
   desliga; guarda antes-de-atualizar; echo "$copia" > "$marca"; sync "$marca"
   echo "4/4 Ligando a versão nova e testando tudo (até 10 minutos)"
-  velhas=$(imagens < "$casa/compose.yaml")
+  velhas=$({ cat "$casa/compose.yaml" "$casa"/nucleo/ia-*.yaml 2>/dev/null || true; } | imagens) # antes da 0.10 não havia os da placa
   poe_arquivos; poe_config
   liga_tudo || para "a versão nova não ligou."
   prova || para "a versão nova não passou no teste."
-  echo "$para_a" > "$casa/instalado"; rm -f "$marca"; desligado=""; trap - EXIT
+  echo "$para_a" > "$casa/instalado"; conta_placa || true; rm -f "$marca"; desligado=""; trap - EXIT
   # guarda as 3 ultimas copias automaticas; as que a pessoa fez ficam todas
   ls -1t "$copias"/antes-de-*.tar.gz | tail -n +4 | xargs -r rm -f
-  comm -23 <(echo "$velhas") <(imagens < "$casa/compose.yaml") | sed 's/:[^@/]*@/@/' | xargs -r docker image rm >/dev/null 2>&1 || true
+  comm -23 <(echo "$velhas") <(cat "$casa/compose.yaml" "$casa"/nucleo/ia-*.yaml | imagens) | sed 's/:[^@/]*@/@/' | xargs -r docker image rm >/dev/null 2>&1 || true
   echo; echo "Atualizado para a versão $para_a. O usuário e a senha continuam os mesmos."
   exit 0
 fi
@@ -434,11 +475,22 @@ echo "2/5 Seu usuário e sua senha"
 echo "   Aviso: ao baixar por torrent, você também envia o arquivo a outras"
 echo "   pessoas e responde pelo que compartilha."
 if [ "$modo" = --entrada ]; then
-  IFS= read -r usuario || true; IFS= read -r senha || true
+  IFS= read -r usuario || true; IFS= read -r senha || true; quer_ia=nao; IFS= read -r quer_ia || true
 else
   [ -t 0 ] || para "abra em um terminal ou use --entrada."
   read -rp "   Usuário: " usuario
   pede_senha
+  quer_ia=nao; { read -r placa; read -r placa_nome; read -r placa_motivo; } < <(bash "$aqui/nucleo/placa.sh") || true
+  echo; echo "   Legendas com IA (opcional)"
+  echo "   Quando não existe legenda em português, uma IA traduz a original ou"
+  echo "   escreve ouvindo o vídeo. Tudo roda neste computador."
+  if [ "$placa" = nao ]; then
+    echo "   Aqui não dá: $placa_motivo Precisa de uma igual ou"
+    echo "   melhor que a RTX 2060 de 6 GB. As legendas prontas são buscadas normalmente."
+  else
+    read -rp "   A sua $placa_nome dá conta. Ligar a IA? [S/n] " r
+    case "$r" in [nN]*) ;; *) quer_ia=sim ;; esac
+  fi
 fi
 [[ "$usuario" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$ ]] || para "usuário: de 3 a 32 letras sem acento, números, ponto, traço ou sublinhado."
 [ "${#senha}" -ge 10 ] || para "a senha precisa de 10 ou mais caracteres."
@@ -476,7 +528,13 @@ if ! printf '%s\n%s\n' "$usuario" "$senha" | dc --progress quiet --profile confi
   para "o que deu certo ficou guardado. Rode de novo com o mesmo usuário e senha."
 fi
 unset senha
-cp "$casa/versao" "$casa/instalado"
+cp "$casa/versao" "$casa/instalado"; conta_placa
+if [ "$quer_ia" = sim ]; then # se ela não ligar, a instalação continua valendo
+  echo "   Ligando a IA das legendas. Baixando os programas dela; pode demorar."
+  flock -u 9
+  if r=$(bash "$casa/instalar.sh" --ia 2>&1 </dev/null 9>&-); then echo "   IA das legendas ligada na sua placa de vídeo."
+  else r=$(sed -n 's/^Parou: //p' <<<"$r" | tail -1); echo "   A IA não foi ligada: ${r:-parou sem dizer o motivo.}"; fi
+fi
 eu=$(meu_ip)
 echo
 echo "Pronto! O mesmo usuário e senha valem em todos:"

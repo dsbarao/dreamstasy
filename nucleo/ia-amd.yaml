@@ -1,0 +1,10 @@
+# entra junto com o compose.yaml quando a IA usa uma placa AMD (Vulkan)
+services:
+  traduz:
+    image: ghcr.io/ggml-org/llama.cpp:server-vulkan-v1.2.0@sha256:91c21710911528d1996ba220be936a54cd3713f7b188f47a754e506396489b23
+    devices: ["/dev/dri:/dev/dri"]
+    group_add: ["${DS_GRUPO_PLACA:-0}"]
+  ouve:
+    image: ghcr.io/ggml-org/whisper.cpp:main-vulkan@sha256:7d563ca11c0ac8f87b0bd04873feb039b8dc9a996ebc693f79bf816b9344eeb2
+    devices: ["/dev/dri:/dev/dri"]
+    group_add: ["${DS_GRUPO_PLACA:-0}"]

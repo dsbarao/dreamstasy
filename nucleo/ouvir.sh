@@ -5,7 +5,7 @@ if [ -f fazendo ]; then rm -f fazendo; echo 1 > fim; fi # caiu no meio: quem ped
 while :; do
   if [ -f pedido ] && [ -f /trabalho/ia/ouvido.bin ]; then
     mv -f pedido fazendo; mapfile -t a < fazendo; c=0
-    timeout "${a[0]}" nice -n 15 /app/build/bin/whisper-cli -t "$(nproc)" -m /trabalho/ia/ouvido.bin -mc 0 -sns "${a[@]:1}" >/dev/null 2>conta || c=$?
+    timeout "${a[0]}" nice -n 15 whisper-cli -t "$(nproc)" -m /trabalho/ia/ouvido.bin -mc 0 -sns "${a[@]:1}" >/dev/null 2>conta || c=$?
     rm -f fazendo; echo "$c" > fim.novo; mv -f fim.novo fim
   fi
   sleep 1

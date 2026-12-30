@@ -4,7 +4,7 @@ Um servidor de filmes e séries que se instala sozinho: você escolhe **um usuá
 
 ![Página inicial do Dreamstasy, com dados de exemplo](imagens/pagina-inicial.png)
 
-> **Versão de teste.** Instalar, atualizar e restaurar já foram provados em um Debian 13 e em um Ubuntu 26.04 limpos. No Windows, só em um Windows 11 limpo. Falta testar em outros sistemas, em NAS e em ARM.
+> **Versão de teste.** Instalar, atualizar e restaurar já foram provados em um Debian 13 e em um Ubuntu 26.04 limpos. No Windows, só em um Windows 11 limpo. A IA na placa de vídeo foi provada com AMD; com NVIDIA, ainda não. Falta testar em outros sistemas, em NAS e em ARM.
 
 | Programa | Para quê |
 |---|---|
@@ -47,7 +47,7 @@ Windows 11, ou Windows 10 na última versão, com 8 GB de memória e 25 GB livre
 - TVs e celulares alcançam pela rede da casa. A rede precisa estar como **Particular** no Windows.
 - Os vídeos ficam em `\\wsl.localhost\Dreamstasy\srv\dreamstasy`.
 - Para atualizar, trocar a senha, guardar uma cópia, ligar a IA ou remover, abra o mesmo arquivo de novo: aparece um menu. Os comandos `sudo bash` deste texto são só para Linux.
-- A IA das legendas pede um computador com 16 GB, porque o Windows dá metade da memória ao Linux.
+- A IA das legendas pede uma placa NVIDIA e 16 GB de memória, porque o Windows dá metade dela ao Linux.
 
 ## Página inicial
 
@@ -62,18 +62,29 @@ Fica em `http://ENDERECO-DO-SERVIDOR:7777`, com o mesmo usuário e senha. Só en
 
 Cada legenda brasileira que chega é comparada com o som do vídeo. Fora de tempo, é corrigida. De outra versão do filme, é devolvida e o Bazarr procura outra. As que você mesmo pôs podem ter o tempo corrigido, mas nunca são apagadas. A de antes fica guardada por 30 dias em `/opt/dreamstasy/config/legendas/guardadas`.
 
-### Quando não existe legenda brasileira (opcional)
+### Legendas com IA (opcional)
+
+Quando não existe legenda brasileira, uma IA traduz a original ou, sem nenhuma, escreve ouvindo o vídeo. Ela roda **no seu servidor**: é de graça e nada do que você assiste sai dele. A legenda aparece como "TRADUZIDA POR IA" e sai sozinha quando chega uma feita por gente.
+
+O instalador olha a sua placa de vídeo e já deixa marcada a melhor opção:
+
+| O computador tem | O que acontece |
+|---|---|
+| Placa igual ou melhor que a **RTX 2060 de 6 GB** | a IA é oferecida, já marcada; poucos minutos por vídeo |
+| Placa mais fraca, ou nenhuma | a IA não é oferecida, com o motivo na tela; o resto funciona igual |
+
+- **NVIDIA:** RTX 2060 ou melhor (a 3050 fica de fora), 6 GB ou mais, driver 580 ou mais novo. Linux e Windows. Baixa cerca de 11 GB e pede 25 GB livres.
+- **AMD:** RX 5600, RX 6600 ou melhor, 6 GB ou mais. Só no Linux. Baixa cerca de 6 GB e pede 12 GB livres.
+- Também precisa de 8 GB de memória; no Windows, 16 GB.
+- Erra mais do que uma pessoa, principalmente em gírias e nomes.
+
+Para ligar depois, ou desligar e apagar com `--sem-ia`:
 
 ```bash
 sudo bash /opt/dreamstasy/instalar.sh --ia
 ```
 
-Liga uma IA que traduz a legenda original ou, sem nenhuma, escreve ouvindo o vídeo. Ela roda **no seu servidor**; nada do que você assiste sai dele. A legenda aparece como "TRADUZIDA POR IA" e sai sozinha quando chega uma feita por gente.
-
-- Precisa de 8 GB de memória, 12 GB livres e um processador Intel ou AMD com AVX2. Baixa cerca de 6 GB.
-- Usa só o processador, por isso demora. Placa de vídeo ainda não é usada.
-- Erra mais do que uma pessoa, principalmente em gírias e nomes.
-- Para desligar e apagar a IA: o mesmo comando com `--sem-ia`.
+Quem já usava a IA só com o processador continua com ela.
 
 ## Trocar a senha
 

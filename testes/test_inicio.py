@@ -153,6 +153,13 @@ class Inicio(unittest.TestCase):
         self.assertEqual(d("serie-9", False), 200); self.assertEqual((l()["total"], l()["dispensados"]), (4, []))
         self.m.fora.add("bazarr"); self.assertEqual(d("filme-5"), 200); self.m.fora.clear(); self.espera(lambda: l().get("dispensados"))
 
+    def test_o_que_diz_da_placa(self):
+        self.entra(); self.assertIsNone(self.ve()["placa"]); p = {"pode": True, "placa": "RTX 3060", "motivo": "", "windows": True}
+        with open(self.m.config + "/inicio/placa.json", "w") as f: json.dump(p, f)
+        self.assertEqual(self.ve()["placa"], p)
+        with open(self.m.config + "/inicio/placa.json", "w") as f: f.write("{")
+        self.assertIsNone(self.ve()["placa"])
+
     def test_ajudante_das_legendas(self):
         self.entra(); self.espera(lambda: self.ve()["legendas"]["total"] == 4); self.assertIsNone(self.ve()["ajudante"])
         d = self.m.config + "/legendas"; os.makedirs(d, exist_ok=True)

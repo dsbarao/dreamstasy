@@ -220,9 +220,9 @@ footer p{margin:0;padding:6px 0}
         <p id="ajuda-diz" role="status"></p>
         <div class="trilho" hidden><i></i></div>
         <div id="ajuda-liga" hidden>
-          <p><b>Não existe legenda brasileira?</b> Uma IA pode traduzir a original ou escrever ouvindo o vídeo. Ela roda no seu servidor. Para ligar:</p>
+          <p><b>Não existe legenda brasileira?</b> Uma IA pode traduzir a original ou escrever ouvindo o vídeo. Ela roda no seu servidor, de graça.</p>
+          <p id="ia-como"></p>
           <code>sudo bash /opt/dreamstasy/instalar.sh --ia</code>
-          <p class="calmo">Precisa de 8 GB de memória e baixa cerca de 6 GB. Não precisa de placa de vídeo, mas demora.</p>
         </div>
         <p class="calmo" id="ajuda-conta"></p>
       </div>
@@ -357,6 +357,11 @@ function pintaLegendas(l, espera) {
   q.hidden = !fora.length; texto(q.querySelector("summary"), `Dispensados (${fora.length})`);
   troca(q.querySelector("ul"), fora.map(x => cria("li", "linha falta", "", cria("b", "", x.nome), botao(x, false))));
 }
+function pintaPlaca(p) {
+  const pode = p?.pode; $("#ajuda-liga code").hidden = !pode || p.windows;
+  texto($("#ia-como"), !p ? "" : !pode ? `Neste computador ela não está disponível. ${p.motivo} É preciso uma placa igual ou melhor que a RTX 2060 de 6 GB.`
+    : `Sua placa de vídeo (${p.placa}) dá conta. ` + (p.windows ? "Para ligar, abra de novo o Instalar no Windows e escolha a opção 5." : "Para ligar:"));
+}
 function pintaAjudante(a, l) {
   const d = $("#ajudante"); d.hidden = !a; if (!a) return;
   const n = a.agora, i = a.ia, baixa = i?.fase === "baixando", pct = n ? n.pct : baixa ? i.pct : null;
@@ -397,7 +402,7 @@ $("#programas").append(...PROGRAMAS.map(([n, porta, para]) => {
 for (const a of document.querySelectorAll("[data-porta]")) { a.href = endereco(a.dataset.porta); a.target = "_blank"; a.rel = "noreferrer"; }
 
 function pinta(e) {
-  pintaParados(e.parados); pintaDownloads(e.downloads); pintaLegendas(e.legendas, e.espera_procura); pintaConta(ultimas = e.legendas); pintaVersao(e.versao); pintaAjudante(e.ajudante, e.legendas);
+  pintaParados(e.parados); pintaDownloads(e.downloads); pintaLegendas(e.legendas, e.espera_procura); pintaConta(ultimas = e.legendas); pintaVersao(e.versao); pintaPlaca(e.placa); pintaAjudante(e.ajudante, e.legendas);
   $("#fontes").hidden = e.fontes !== 0;
   const caidos = [];
   for (const a of $("#programas").children) {
