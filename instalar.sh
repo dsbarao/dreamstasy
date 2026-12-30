@@ -21,7 +21,7 @@ porta=7700
 para() { echo; echo "Parou: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || para "rode com sudo: sudo bash instalar.sh"
 case "$modo" in ""|--terminal|--entrada|--conferir|--senha|--atualizar|--copiar|--restaurar|--voltar|--ia|--sem-ia|--remover) ;; *) para "opção desconhecida: $modo" ;; esac
-meu_ip() { ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p'; }
+meu_ip() { [ -z "${DREAMSTASY_ENDERECO:-}" ] || { echo "$DREAMSTASY_ENDERECO"; return; }; ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p'; }
 
 pede_senha() {
   while :; do

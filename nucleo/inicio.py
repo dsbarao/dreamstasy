@@ -468,6 +468,7 @@ if __name__ == "__main__":
     for nome, olha in (("downloads", olha_downloads), ("legendas", olha_legendas), ("maquina", olha_maquina), ("versao", olha_novidades),
                        ("radarr", lambda: olha_parados("radarr")), ("sonarr", lambda: olha_parados("sonarr"))):
         threading.Thread(target=vigia, args=(nome, olha), daemon=True).start()
-    threading.Thread(target=cuida_das_fontes, daemon=True).start()
+    for cuida in (cuida_das_fontes, parados.cuida_dos_apagados):
+        threading.Thread(target=cuida, daemon=True).start()
     ThreadingHTTPServer.daemon_threads = True
     ThreadingHTTPServer((os.environ.get("DS_ESCUTA", "0.0.0.0"), PORTA), Inicio).serve_forever()

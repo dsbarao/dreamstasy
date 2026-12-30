@@ -39,16 +39,29 @@ class Mundo:
             parado("D9", "Quebrado.2010", "Unable to parse download"),
             parado("DA", "Big.Bunny.Buck.1080p.WEB", "Movie title mismatch, automatic import is not possible. Manual Import required."),
             parado("DB", "Ja.Tenho.1080p", PELO_ID, movieId=20, movie={"id": 20, "title": "Já Tenho", "year": 2001, "hasFile": True}),
+            parado("DC", "Repetido.2003.Dual-Audio", "Not an upgrade for existing movie file", movieId=22),
+            parado("DD", "Repetido.2003.Sozinho", "Not an upgrade for existing movie file", movieId=22),
             parado("D8", "Tears.Pack.2012", PELO_ID, movieId=7, movie=FILMES[5])] if cheio else [],
             "sonarr": [parado("S1", "P1.Temporada.1", "Unknown Series", seriesId=9, episodeId=n, series=SERIE) for n in (91, 92)] if cheio else []}
         s.arqs = {"D1": [arq("D1", "u.mkv", 9e9, "Unknown Movie"), arq("D1", "extra.mkv", 1e7, "Sample")], "D2": [arq("D2", "b.mkv", 9e9, "Unknown Movie")],
                   "D3": [arq("D3", "c.mkv", 1e7, "Sample")], "D7": [arq("D7", "t.mkv", 9e9, "Unknown Movie")], "D8": [arq("D8", "1.mkv", 9e9), arq("D8", "2.mkv", 8e9)],
                   "DA": [arq("DA", "semano.mkv", 9e9, "Unknown Movie")], "DB": [arq("DB", "tem.mkv", 9e9, "Unknown Movie")],
+                  **{d: [arq(d, "r.mkv", 2.8e9, "Not an upgrade for existing movie file")] for d in ("DC", "DD")},
                   "S1": [arq("S1", f"e{n}.mkv", 1e9, series=SERIE, episodes=[{"id": 90 + n}], releaseType="singleEpisode") for n in (1, 2)] + [arq("S1", "x.mkv", 1e8, "Unable to parse file")]}
+        for i, x in enumerate(s.fila["radarr"] + s.fila["sonarr"]): x["id"] = 100 + i
+        arqv = lambda n, g: {"size": g, "path": f"/dados/biblioteca/filmes/{n}/{n}.mkv"}
+        # guardados: W1 perdeu o video; W2 foi trocado por um melhor; W4 nunca foi guardado; T7 perdeu o titulo; W3 ninguem conhece
+        s.guardados = {22: {**F(22, "Repetido", 2003), "hasFile": True, "movieFile": {"size": 2e9, "path": "/x/r.mkv", "quality": {"quality": {"name": "WEBDL-1080p"}}, "mediaInfo": {"audioLanguages": "spa/jpn"}}},
+                       23: {"id": 23, "movieFile": arqv("W1", 3e9)}, 24: {"id": 24, "movieFile": arqv("W2", 4e9)}, 25: {"id": 25}}
+        s.pastas = {"/dados/biblioteca/filmes/W2/": [{"path": "/dados/biblioteca/filmes/W2/W2.mkv", "size": 4e9}], "/dados/biblioteca/series/P/": [{"path": "/dados/biblioteca/series/P/2.mkv", "size": 2e9}]}
+        s.historia = {"radarr": [("W1", 23), ("W2", 24), ("W4", 25), ("T7", 77)], "sonarr": [("E1", 9), ("E2", 9), ("G1", 78)]}
+        s.veio = {"W1": [{"movieId": 23}], "W2": [{"movieId": 24}], "E1": [{"episodeId": 51}], "E2": [{"episodeId": 51}, {"episodeId": 52}]}
+        s.sobra, s.acesso, s.sem_titulos, s.midia = [], True, False, {"radarr": {"id": 1, "autoUnmonitorPreviouslyDownloadedMovies": False}, "sonarr": {"id": 1, "autoUnmonitorPreviouslyDownloadedEpisodes": True}}
+        s.tirados, s.apagados, s.mudou = [], [], []
         pb, en = {"name": "Brazilian Portuguese", "code2": "pb"}, {"name": "English", "code2": "en"}
         s.filmes = [{"title": "Sintel", "radarrId": 5, "missing_subtitles": [pb, en]}, {"title": "Só falta a inglesa", "radarrId": 6, "missing_subtitles": [en]}] if cheio else []
         s.episodios = [{"seriesTitle": "Pioneer One", "sonarrSeriesId": 9, "sonarrEpisodeId": n, "missing_subtitles": [pb]} for n in (1, 2, 3)] if cheio else []
-        s.torrents = lambda: [dict(name=n, state=e, progress=min(1, p + (time.time() - s.ini) * v / 1000), dlspeed=v * 2e6, eta=f, size=t) for n, e, p, v, f, t in (
+        s.torrents = lambda: [dict(hash=n.lower(), name=n, state=e, progress=min(1, p + (time.time() - s.ini) * v / 1000), dlspeed=v * 2e6, eta=f, size=t) for n, e, p, v, f, t in (
             ("Elephants.Dream.2006.1080p", "downloading", .42, 3, 760, 1.4e9), ("Caminandes.S01.1080p", "stalledDL", .08, 0, 8640000, 6e8),
             ("Glass.Half.2015", "queuedDL", 0, 0, 8640000, 3e8), ("Spring.2019.1080p", "stalledUP", 1, 0, 8640000, 1.1e9), ("Hero.2018.1080p", "uploading", 1, 0, 8640000, 7e8))] if cheio else []
 
@@ -63,7 +76,10 @@ class Mundo:
         if rota in ("/ping", "/", "/api/system/ping", "/api/v1/status"): return 200, {}
         chave = prepara.le_chave(nome, s.config)
         if chave not in (cab.get("X-Api-Key"), cab.get("X-API-KEY"), (cab.get("Authorization") or "")[7:]): return 401, None
-        if nome == "qbittorrent": return 200, s.torrents()
+        if nome == "qbittorrent":
+            if rota.endswith("/delete"):
+                d = dict(corpo); s.apagados.append((d["hashes"], d["deleteFiles"])); s.sobra = [t for t in s.sobra if t["hash"] != d["hashes"]]; return 200, None
+            return 200, s.torrents() + s.sobra
         if nome == "bazarr":
             if metodo == "PATCH": return 204, None
             if metodo == "POST":
@@ -92,14 +108,31 @@ class Mundo:
             if metodo == "POST": l.append(corpo | {"id": len(l) + 1}); return 201, l[-1]
             return 200, l
         if r == "queue": return 200, {"records": s.fila[nome]}
-        if r == "movie": return 200, FILMES
-        if r == "rootfolder": return 200, [{"path": "/dados/biblioteca/filmes", "freeSpace": 812e9}]
+        if r.startswith("queue/"):
+            x = next(x for x in s.fila[nome] if x["id"] == int(r[6:])); s.tirados.append((x["downloadId"], metodo, q))
+            if x["downloadId"] != "D8": s.fila[nome] = [y for y in s.fila[nome] if y["downloadId"] != x["downloadId"]]  # D8: teimoso, nao sai
+            return 200, {}
+        if r == "history" and "downloadId" in q:
+            if q["downloadId"] in ("DC", "DD"): return 200, {"records": [{"eventType": "grabbed", "data": {"releaseSource": "Search" if q["downloadId"] == "DD" else "InteractiveSearch"}}]}
+            return 200, {"records": [{"eventType": "downloadFolderImported", **x} for x in s.veio.get(q["downloadId"], [])]}
+        if r == "history": return 200, {"records": [{"eventType": "grabbed", "downloadId": h, "movieId" if nome == "radarr" else "seriesId": i} for h, i in s.historia[nome]]}
+        if r.startswith("movie/"): return 200, s.guardados[int(r[6:])]
+        if r == "movie": return 200, [] if s.sem_titulos else FILMES + list(s.guardados.values())
+        if r == "series": return 200, [] if s.sem_titulos else [SERIE]
+        if r == "episode": return 200, [{"id": 51, "episodeFileId": 0}, {"id": 52, "episodeFileId": 7}]
+        if r == "episodefile": return 200, [{"id": 7, "path": "/dados/biblioteca/series/P/2.mkv", "size": 2e9}]
+        if r == "filesystem": return 200, {"files": s.pastas.get(q["path"], [])}
+        if r.startswith("config/mediamanagement"):
+            if metodo == "PUT": s.midia[nome] = corpo; s.mudou.append(nome)
+            return 200, s.midia[nome]
+        if r == "rootfolder": return 200, [{"path": "/dados/biblioteca/filmes", "freeSpace": 812e9, "accessible": s.acesso}]
         if r == "indexer": return 200, [{}] * s.fontes
         if r == "manualimport" and metodo == "GET" and q.get("downloadId") != "D9": return 200, s.arqs.get(q.get("downloadId"), [])
         if r == "manualimport" and metodo == "GET" and q.get("downloadId") == "D9": return 500, None
         if r == "manualimport" and corpo[0]["path"].endswith(("semano.mkv", "tem.mkv")): return 500, None  # como o real, com nome que ele nao entende
         if r == "manualimport":
             return 200, [{**x, "rejections": [y for y in next(a for a in s.arqs[x["downloadId"]] if a["path"] == x["path"])["rejections"] if y["reason"] != "Unknown Movie"]} for x in corpo]
+        if r == "command" and corpo["name"] != "ManualImport": s.ordens.append((nome, corpo, 0)); return 201, {"id": len(s.ordens)}
         if r == "command": s.ordens.append((nome, corpo, time.time())); return 201, {"id": len(s.ordens)}
         prog, ordem, quando = s.ordens[int(r.split("/")[1]) - 1]
         if time.time() - quando < float(os.environ.get("DS_LENTO", "3")): return 200, {"status": "started"}
@@ -119,7 +152,7 @@ class Mundo:
                     cod, r = s.responde(h.nome, h.command, p.path, dict(urllib.parse.parse_qsl(p.query)), (urllib.parse.parse_qsl(b.decode(), True) if "urlencoded" in h.headers.get("Content-Type", "") else json.loads(b)) if b else None, h.headers)
                     b = b"" if r is None else json.dumps(r).encode()
                     h.send_response(cod); h.send_header("Content-Length", str(len(b))); h.end_headers(); h.wfile.write(b)
-                do_POST = do_PATCH = do_PUT = do_GET
+                do_POST = do_PATCH = do_PUT = do_DELETE = do_GET
             x = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H); s.servidores.append(x)
             threading.Thread(target=x.serve_forever, kwargs={"poll_interval": .05}, daemon=True).start()
             if n == "seerr": env["DS_FONTE"] = f"http://127.0.0.1:{x.server_port}"

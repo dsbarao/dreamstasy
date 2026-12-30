@@ -4,6 +4,7 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ + "/testes")
 import demo_inicio as demo
 import prepara
+from demo_inicio import parado
 
 U, S = "pessoa", "demonstra123"
 
@@ -78,7 +79,7 @@ class Inicio(unittest.TestCase):
         for c in ("/inicio.html", "/../nucleo/prepara.py", "/config/radarr/config.xml"): self.assertEqual(self.pede(c)[0], 404)
 
     def test_mostra_tudo_sem_segredos(self):
-        self.entra(); e = self.espera(lambda: (lambda e: e if e["downloads"] and e["legendas"] and e["disco"] and len(e["parados"]) == 9 else None)(self.ve()))
+        self.entra(); e = self.espera(lambda: (lambda e: e if e["downloads"] and e["legendas"] and e["disco"] and len(e["parados"]) == 10 else None)(self.ve()))
         self.assertEqual([x["situacao"] for x in e["downloads"]["lista"]], ["baixando", "parado", "fila", "baixado", "baixado"])
         self.assertEqual((e["legendas"]["total"], [x["nome"] for x in e["legendas"]["lista"]]), (4, ["Sintel", "Pioneer One"]))
         self.assertEqual((e["disco"], e["fontes"], set(e["programas"].values())), (812e9, 4, {True}))
@@ -86,19 +87,53 @@ class Inicio(unittest.TestCase):
         for n in ("radarr", "sonarr", "bazarr", "qbittorrent", "prowlarr"): self.assertNotIn(prepara.le_chave(n, self.m.config), t)
 
     def test_importa_so_o_que_ofereceu(self):
-        self.entra(); d = self.espera(lambda: (lambda d: d if len(d) == 9 else None)(self.parados()))
-        self.assertEqual({k: [o["nome"] for o in v["opcoes"]] for k, v in d.items()},
-                         {"D1": ["Sprite Fright (2021)"], "D2": ["Big Buck Bunny (2008)", "Big Buck Bunny Returns (2009)"], "D3": [], "D7": ["Agent 327 (2017)"], "D8": [], "D9": [], "DA": ["Big Buck Bunny (2008)"], "DB": [], "S1": ["Pioneer One (2010)"]})
+        self.entra(); d = self.espera(lambda: (lambda d: d if len(d) == 10 else None)(self.parados()))
+        self.assertEqual({k: [o["nome"] for o in v["opcoes"] if o["tipo"] == "importa"] for k, v in d.items()},
+                         {"D1": ["Sprite Fright (2021)"], "D2": ["Big Buck Bunny (2008)", "Big Buck Bunny Returns (2009)"], "D3": [], "D7": ["Agent 327 (2017)"], "D8": [], "D9": [], "DA": ["Big Buck Bunny (2008)"], "DB": [], "DC": [], "S1": ["Pioneer One (2010)"]})
         self.assertIn("amostra", d["D3"]["motivo"]); self.assertIn("mais de um", d["D8"]["motivo"]); self.assertEqual(d["S1"]["opcoes"][0]["detalhe"], "2 episódios; 1 arquivo fica de fora")
         self.assertIn("não conseguiu conferir", d["DA"]["opcoes"][0]["detalhe"]); self.assertIn("igual ou melhor", d["DB"]["motivo"]); self.assertIn("deu erro", d["D9"]["motivo"])
         imp = lambda i, n, nome: self.pede("/importar", {"id": i, "opcao": n, "nome": nome})[0]; bom = "Sprite Fright (2021)"
-        for x in (("radarr-d1", 0, "Outro (1999)"), ("radarr-d1", 5, bom), ("radarr-d1", -1, bom), ("radarr-d1", True, bom), ("radarr-d3", 0, bom), ("nada", 0, bom), ([], 0, bom)): self.assertEqual(imp(*x), 409, x)
+        for x in (("radarr-d1", 0, "Outro (1999)"), ("radarr-d1", 5, bom), ("radarr-d1", -1, bom), ("radarr-d1", True, bom), ("radarr-d3", 0, bom), ("radarr-dd", 0, "Usar a nova"), ("nada", 0, bom), ([], 0, bom)): self.assertEqual(imp(*x), 409, x)
         self.assertEqual(self.m.ordens, [])
         self.assertEqual([imp("radarr-d1", 0, bom), imp("radarr-d1", 0, bom)], [200, 409])  # clique duplo
         self.assertEqual([imp("sonarr-s1", 0, "Pioneer One (2010)"), imp("radarr-d7", 0, "Agent 327 (2017)")], [200, 200])
         self.espera(lambda: all(self.parados()[x]["situacao"] == "guardado" for x in ("D1", "S1"))); self.espera(lambda: self.parados()["D7"].get("aviso"))
         c = {o["files"][0]["downloadId"]: o for _, o, _ in self.m.ordens}
         self.assertEqual((len(self.m.ordens), c["D1"]["files"][0]["movieId"], [f["episodeIds"] for f in c["S1"]["files"]]), (3, 1, [[91], [92]]))
+
+    def test_cada_parado_tem_uma_saida(self):
+        self.entra(); d = self.espera(lambda: (lambda d: d if len(d) == 10 else None)(self.parados())); f = lambda k: [(o["tipo"], o["nome"]) for o in d[k]["opcoes"]]
+        self.assertTrue(all(v["opcoes"] for v in d.values())); self.assertEqual(f("DC"), [("troca", "Usar a nova"), ("descarta", "Ficar com a que tenho")])
+        self.assertEqual(d["DC"]["dica"], "Você tem: WEBDL-1080p, 2,0 GB, áudio em espanhol e japonês. Nova: 2,8 GB, áudio duplo")
+        self.assertEqual(f("D3"), [("outra", "Procurar outra versão"), ("descarta", "Descartar")]); self.assertEqual(f("D9"), [("descarta", "Descartar")])
+        self.espera(lambda: self.m.tirados); self.assertEqual([x[:2] for x in self.m.tirados], [("DD", "DELETE")])   # so o repetido que o programa buscou sai sozinho
+        imp = lambda i, n, nome: self.pede("/importar", {"id": i, "opcao": n, "nome": nome})[0]
+        self.assertEqual([imp("radarr-d3", 0, "Procurar outra versão"), imp("radarr-d9", 0, "Descartar"), imp("radarr-dc", 0, "Usar a nova"), imp("radarr-d8", 1, "Descartar")], [200] * 4)
+        self.espera(lambda: {self.parados()[x]["situacao"] for x in ("D3", "D9", "DC")} == {"guardado"}); d = self.parados(); self.assertIn("procurando outra", d["D3"]["texto"]); self.assertEqual(d["D9"]["texto"], "Apagado.")
+        self.espera(lambda: "Não deu certo" in self.parados()["D8"]["aviso"])
+        self.assertEqual({x[0] for x in self.m.tirados}, {"DD", "D3", "D9", "D8"}); self.assertTrue(all(x[2] == {"removeFromClient": "true", "blocklist": "true", "skipRedownload": "true"} for x in self.m.tirados))
+        self.assertIn({"name": "MoviesSearch", "movieIds": [4]}, [o for _, o, _ in self.m.ordens]); self.assertEqual([o["files"][0]["movieId"] for _, o, _ in self.m.ordens if o["name"] == "ManualImport"], [22])
+
+    def test_apagado_da_biblioteca_sai_do_qbittorrent(self):
+        m = self.m; t = lambda h, c="radarr", p=1: {"hash": h.lower(), "name": "sobra " + h, "category": c, "progress": p, "size": 1e9, "state": "stalledUP"}
+        m.acesso = False; m.sobra = [t("W1"), t("W2"), t("W3"), t("W4"), t("T7", p=.5), t("E1", "sonarr"), t("E2", "sonarr"), t("G1", "sonarr", .5), t("W1x", "minha")]
+        self.espera(lambda: m.mudou); time.sleep(5); self.assertEqual(m.apagados, [], "disco fora do ar")
+        m.sem_titulos, m.acesso = True, True; time.sleep(5); self.assertFalse({h for h, _ in m.apagados}, "o programa perdeu tudo")
+        m.sem_titulos = False; self.espera(lambda: {"w1", "t7", "e1", "g1"} <= {h for h, _ in m.apagados}, 20); time.sleep(4)
+        self.assertEqual(sorted(m.apagados), [(h, "true") for h in ("e1", "g1", "t7", "w1")])
+        self.assertEqual(m.mudou, ["radarr"]); m.midia["radarr"]["autoUnmonitorPreviouslyDownloadedMovies"] = False; time.sleep(3); self.assertEqual(m.mudou, ["radarr"])   # so uma vez: depois vale a escolha da pessoa
+        self.entra(); m.fila["sonarr"] += [parado("E1", "Apagada.S01E01", "Unknown Series"), parado("G3", "Avulso.S01E01", "Unknown Series")]
+        self.espera(lambda: "G3" in self.parados()); self.assertNotIn("E1", self.parados())
+
+    def test_apagado_que_nunca_apareceu_na_fila(self):
+        m = self.m; self.espera(lambda: [p for p in m.pedidos if p[0] == "radarr" and p[2].endswith("/history")]); time.sleep(1)
+        m.historia["radarr"].append(("R1", 26)); m.veio["R1"] = [{"movieId": 26}]; m.guardados[26] = {"id": 26, "movieFile": {"size": 5e9, "path": "/dados/biblioteca/filmes/R1/R1.mkv"}}   # baixou e entrou entre duas olhadas
+        m.pastas["/dados/biblioteca/filmes/R1/"] = [{"path": "/dados/biblioteca/filmes/R1/R1.mkv", "size": 5e9}]; m.sobra = [{"hash": "r1", "name": "R1", "category": "radarr", "progress": 1, "size": 5e9, "state": "stalledUP"}]
+        time.sleep(5); self.assertEqual(m.apagados, []); del m.guardados[26]; self.espera(lambda: m.apagados == [("r1", "true")])
+
+    def test_apagado_so_com_certeza(self):
+        self.m.fora.add("qbittorrent"); self.m.sobra = [{"hash": "w1", "name": "x", "category": "radarr", "progress": 1, "size": 1}]; time.sleep(3)
+        self.m.pastas["/dados/biblioteca/filmes/W1/"] = [{"path": "/dados/biblioteca/filmes/W1/W1.mkv", "size": 3e9}]; self.m.fora.clear(); time.sleep(5); self.assertEqual(self.m.apagados, [])
 
     def test_procura_legendas(self):
         self.entra(); self.m.fora.add("bazarr"); self.assertEqual(self.pede("/procurar", {"a": 1})[0], 503); self.m.fora.clear()
@@ -140,7 +175,7 @@ class Inicio(unittest.TestCase):
         p = [x for x in self.m.pedidos if x[2] == "/novidades.json"]; self.assertEqual([x[1:] for x in p], [("GET", "/novidades.json", {})])
 
     def test_programa_que_cai_nao_apaga_o_que_foi_achado(self):
-        self.entra(); self.espera(lambda: len(self.parados()) == 9); self.m.fora.add("radarr"); time.sleep(1.5)
+        self.entra(); self.espera(lambda: len(self.parados()) == 10); self.m.fora.add("radarr"); time.sleep(1.5)
         self.assertEqual(self.parados()["D1"]["opcoes"][0]["nome"], "Sprite Fright (2021)"); self.m.fora.clear()
 
     def test_conta_de_legendas(self):
@@ -166,7 +201,7 @@ class Inicio(unittest.TestCase):
         self.m.fora.clear(); self.espera(lambda: (lambda e: e["downloads"].get("lista") and e["legendas"].get("lista") and e["programas"]["Sonarr"])(self.ve()))
 
     def test_so_pergunta_quando_alguem_olha(self):
-        time.sleep(.5); self.assertEqual([p for p in self.m.pedidos if p[0] != "prowlarr"], [])
+        time.sleep(.5); self.assertEqual([p for p in self.m.pedidos if p[0] != "prowlarr"], [])  # a limpeza dos apagados comeca depois
 
     def test_onde_procurar_a_versao(self):
         funcao = re.search(r"^fonte_de\(\).*?^}", open(RAIZ + "/instalar.sh").read(), re.S | re.M)[0]

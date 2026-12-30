@@ -247,7 +247,7 @@ const $ = s => document.querySelector(s);
 const PROGRAMAS = [["Jellyfin", 8096, "assistir"], ["Seerr", 5055, "pedir"], ["Radarr", 7878, "ajustes de filmes"], ["Sonarr", 8989, "ajustes de séries"],
   ["Bazarr", 6767, "legendas"], ["Prowlarr", 9696, "fontes de busca"], ["qBittorrent", 8080, "downloads"]];
 const PALAVRA = {movendo: "guardando", conferindo: "conferindo", preparando: "preparando", parado: "sem ninguém enviando", erro: "com erro", fila: "na fila", pausado: "pausado"};
-let dentro = false, falhas = 0, relogio = 0, procurei = 0, mandando = false, ultimas = null;
+let dentro = false, falhas = 0, relogio = 0, procurei = 0, mandando = false, ultimas = null, certeza = null, parados = [];
 
 function cria(tag, classe, texto, ...filhos) {
   const e = document.createElement(tag);
@@ -308,16 +308,23 @@ function pintaDownloads(d) {
 }
 
 function pintaParados(lista) {
+  parados = lista;
   $("#parados").hidden = !lista.length;
   troca($("#parados ul"), lista.map(p => {
     const li = cria("li", "linha", "", p.situacao === "guardado" ? cria("b", "", p.nome) : nome(p.nome));
-    if (p.situacao === "guardado") { li.append(cria("div", "calmo", "Guardado na biblioteca.")); return li; }
+    if (p.situacao === "guardado") { li.append(cria("div", "calmo", p.texto || "Guardado na biblioteca.")); return li; }
     li.append(cria("div", "calmo", p.motivo + "."));
+    if (p.dica) li.append(cria("div", "", p.dica + "."));
     if (p.aviso) li.append(cria("div", "", p.aviso));
-    if (p.situacao === "importando") li.append(cria("div", "", "Guardando…"));
-    else if (p.opcoes.length) {
+    if (p.situacao === "importando") li.append(cria("div", "", p.fazendo || "Guardando…"));
+    else if (certeza?.id === p.id && p.opcoes[certeza.opcao]?.nome === certeza.nome) {
+      const b = (rotulo, sim, classe) => { const x = cria("button", classe, rotulo); x.type = "button"; x.dataset.chave = p.id + sim; x.dataset[sim] = "1"; return x; };
+      li.append(cria("div", "", p.opcoes[certeza.opcao].pergunta), cria("div", "opcoes", "", b("Sim", "sim", ""), b("Cancelar", "nao", "leve")));
+    } else if (p.opcoes.length) {
+      const nomes = p.opcoes.some(o => o.tipo === "importa");
       const bs = p.opcoes.map((o, n) => {
-        const b = cria("button", "", "É " + o.nome); b.type = "button"; b.dataset.chave = p.id + n; b.dataset.id = p.id; b.dataset.opcao = n; b.dataset.nome = o.nome; return b;
+        const b = cria("button", o.tipo === "descarta" || nomes && o.tipo !== "importa" ? "leve" : "", (o.tipo === "importa" ? "É " : "") + o.nome);
+        b.type = "button"; b.dataset.chave = p.id + n; b.dataset.id = p.id; b.dataset.opcao = n; b.dataset.nome = o.nome; if (o.pergunta) b.dataset.pergunta = "1"; return b;
       });
       if (p.opcoes[0].detalhe) li.append(cria("div", "calmo", p.opcoes[0].detalhe + "."));
       li.append(cria("div", "opcoes", "", ...bs));
@@ -437,8 +444,13 @@ $("#entrar").addEventListener("submit", async ev => {
 });
 $("#parados").addEventListener("click", ev => {
   const b = ev.target.closest("button"); if (!b) return;
-  for (const x of b.parentNode.children) x.disabled = true;
-  faz("importar", {id: b.dataset.id, opcao: +b.dataset.opcao, nome: b.dataset.nome});
+  if (b.dataset.pergunta || b.dataset.nao) {
+    certeza = b.dataset.nao ? null : {id: b.dataset.id, opcao: +b.dataset.opcao, nome: b.dataset.nome};
+    pintaParados(parados); $("#parados button[data-nao]")?.focus(); return;
+  }
+  const pedido = b.dataset.sim ? certeza : {id: b.dataset.id, opcao: +b.dataset.opcao, nome: b.dataset.nome};
+  certeza = null; for (const x of b.parentNode.children) x.disabled = true;
+  faz("importar", pedido);
 });
 $("#legendas").addEventListener("click", async ev => {
   const b = ev.target.closest("button.quieto"); if (!b) return;

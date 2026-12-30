@@ -9,6 +9,7 @@ Com o projeto em `~/ds` e estes arquivos na pasta pessoal da máquina de teste:
 | `bash roda.sh s1.txt` | instala do zero; a saída termina em `codigo=0` |
 | `sudo python3 sigilo.py` | nenhuma chave ou senha aparece em logs, saídas ou ajustes do Docker |
 | `sudo python3 pedido.py` | um filme e uma série pedidos na Seerr chegam ao Jellyfin sem ocupar o dobro (vídeos gerados na hora) |
+| `sudo python3 apagados.py` | o que se apaga no Radarr ou no Sonarr sai do qBittorrent, e só isso (depois de `pedido.py`; rode por último) |
 | `sudo python3 inicio.py` | a página inicial mostra tudo, sem chaves, e guarda um download com nome errado (depois de `pedido.py`) |
 | `python3 versao_antiga.py novo ds` | prepara uma versão 0.4 com programas mais antigos, para instalar antes |
 | `bash atualiza.sh ruim`, depois `bom` | a atualização com falha volta sozinha; a boa funciona e mantém tudo |
