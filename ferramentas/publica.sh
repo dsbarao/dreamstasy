@@ -19,12 +19,12 @@ echo "Testes: tudo certo."
 if git rev-parse -q --verify "refs/tags/v$v" >/dev/null && [ "$(git rev-parse "v$v^{commit}")" != "$(git rev-parse HEAD)" ]; then para "a versão $v já foi marcada em outro ponto. Mude o número."; fi
 [ "${1:-}" = --enviar ] || { echo "Pronto para enviar a versão $v para $onde. Nada foi enviado."; exit 0; }
 git tag -f "v$v" >/dev/null
-if [ -n "$app" ] && ! curl -fsLo /dev/null "$app"; then # o app primeiro: os celulares leem o app.json do ramo
+if [ -n "$app" ] && ! curl -fsLo /dev/null "$app?$RANDOM"; then # o app primeiro: os celulares leem o app.json do ramo. O numero evita que o GitHub guarde o "nao existe"
   marca=${app%/*}; marca=${marca##*/}
   [ "$(sha256sum android/saida/dreamstasy.apk | cut -d' ' -f1)" = "$(campo sha256)" ] || para "android/saida/dreamstasy.apk não é o do app.json. Rode ferramentas/publica-app.sh."
   git tag -f "$marca" >/dev/null; git push "$onde" "refs/tags/$marca"
   gh release create "$marca" android/saida/dreamstasy.apk --repo "$onde" --verify-tag --latest --title "Dreamstasy para Android ${marca#app-}" --notes "$(python3 -c 'import json; print("\n".join("- " + n for n in json.load(open("pagina/app.json"))["novidades"]))')"
-  curl -fsLo /dev/null --retry 5 --retry-all-errors "$app" || para "o app foi enviado, mas ainda não dá para baixar. Rode de novo."
+  curl -fsLo /dev/null --retry 8 --retry-delay 5 --retry-all-errors "$app" || para "o app foi enviado, mas ainda não dá para baixar. Rode de novo."
 fi
 git push "$onde" "refs/tags/v$v"
 git push "$onde" principal
