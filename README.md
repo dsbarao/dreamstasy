@@ -4,7 +4,7 @@ Um servidor de filmes e séries que se instala sozinho: você escolhe **um usuá
 
 ![Página inicial do Dreamstasy, com dados de exemplo](imagens/pagina-inicial.png)
 
-> **Versão de teste.** Instalar, atualizar e restaurar já foram provados em um Debian 13 e em um Ubuntu 26.04 limpos. No Windows, só em um Windows 11 limpo. A IA na placa de vídeo foi provada com AMD; com NVIDIA, ainda não. Falta testar em outros sistemas, em NAS e em ARM.
+> **Versão de teste.** Instalar, atualizar e restaurar já foram provados em um Debian 13 e em um Ubuntu 26.04 limpos. No Windows, só em um Windows 11 limpo. A IA foi provada no Linux com uma RTX 2060 de 6 GB e uma RX 7800 XT; no Windows, ainda não. Falta testar em outros sistemas, em NAS e em ARM.
 
 | Programa | Para quê |
 |---|---|
@@ -70,7 +70,7 @@ O instalador olha a sua placa de vídeo e já deixa marcada a melhor opção:
 
 | O computador tem | O que acontece |
 |---|---|
-| Placa igual ou melhor que a **RTX 2060 de 6 GB** | a IA é oferecida, já marcada; poucos minutos por vídeo |
+| Placa igual ou melhor que a **RTX 2060 de 6 GB** | a IA é oferecida, já marcada; um filme de 1h36 leva uns 8 minutos na RTX 2060 |
 | Placa mais fraca, ou nenhuma | a IA não é oferecida, com o motivo na tela; o resto funciona igual |
 
 - **NVIDIA:** RTX 2060 ou melhor (a 3050 fica de fora), 6 GB ou mais, driver 580 ou mais novo. Linux e Windows. Baixa cerca de 11 GB e pede 25 GB livres.
