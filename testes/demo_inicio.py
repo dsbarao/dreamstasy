@@ -174,5 +174,9 @@ if __name__ == "__main__":
             os.makedirs(t + "/config/legendas", exist_ok=True); open(t + "/config/legendas/tela.json", "w").write(tela)
         if placa := os.environ.get("DS_PLACA_TELA"):   # o que o instalador contaria da placa
             os.makedirs(t + "/config/inicio", exist_ok=True); open(t + "/config/inicio/placa.json", "w").write(placa)
+        try:
+            import acervo_falso; acervo_falso.liga()
+        except OSError:
+            print("A porta 8096 está ocupada: a página fica sem o catálogo.")
         print(f"http://localhost:{porta}  usuário: pessoa  senha: demonstra123", flush=True)
         subprocess.run([sys.executable, "-B", RAIZ + "/nucleo/inicio.py"], env=os.environ | env | {"DS_PORTA_INICIO": porta})

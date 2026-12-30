@@ -242,6 +242,14 @@ class Inicio(unittest.TestCase):
         self.assertEqual((a["versao"], a["nome"], a["arquivo"]), (int(numero), nome, f"{projeto}/releases/download/app-{nome}/dreamstasy.apk"))
         self.assertRegex(a["sha256"], r"^[0-9a-f]{64}$"); self.assertGreater(a["tamanho"], 20000); self.assertTrue(a["novidades"])
 
+    def test_so_fala_com_o_jellyfin_do_mesmo_endereco(self):
+        for host, sai in (("casa:7777", "http://casa:8096"), ("192.0.2.5", "http://192.0.2.5:8096"), ("[fe80::1]:7777", "http://[fe80::1]:8096"),
+                          ("x; script-src *", None), ("a b", None), ("a,http://mau", None), ("a/b", None), ("u@mau", None), ("a'b", None)):
+            with self.subTest(host):
+                k = http.client.HTTPConnection("127.0.0.1", self.porta, timeout=5); k.putrequest("GET", "/", skip_host=True); k.putheader("Host", host); k.endheaders()
+                r = k.getresponse(); r.read(); k.close(); regra = {x.split()[0]: x.split()[1:] for x in r.getheader("Content-Security-Policy").split("; ")}
+                self.assertEqual((regra["connect-src"], regra["img-src"]), (["'self'"] + [sai] * bool(sai), ["data:"] + [sai] * bool(sai))); self.assertEqual(regra["script-src"], ["'self'"])
+
     def test_pagina_fechada_para_fora(self):
         cod, html = self.pede("/"); regra = self.r.getheader("Content-Security-Policy")
         self.assertEqual(cod, 200); self.assertIn("default-src 'none'", regra); self.assertNotIn("unsafe", regra)

@@ -18,7 +18,10 @@ for (const [id, [nome, amostra]] of Object.entries(TEMAS)) {
 
 /* ---------- janelas ---------- */
 const temJanela = () => !$("#ajustes").hidden || !$("#atualiza").hidden || !$("#sem-servidor").hidden;
-function prende() { $("main").inert = temJanela(); document.body.classList.toggle("preso", temJanela()); }
+function prende() {
+  const j = temJanela(), c = !$("#estante").hidden || !$("#ficha").hidden;
+  $("main").inert = j || c; $("#estante").inert = j || !$("#ficha").hidden; $("#ficha").inert = j; document.body.classList.toggle("preso", j || c);
+}
 function abreAjustes() {
   if (ponte) {
     $("#casa-end").value = ponte.endereco("casa"); $("#fora-end").value = ponte.endereco("fora");
@@ -33,7 +36,7 @@ function fechaAjustes() {
 $("#abre").addEventListener("click", abreAjustes); $("#muda").addEventListener("click", abreAjustes); $("#fecha").addEventListener("click", fechaAjustes);
 $("#ajustes").addEventListener("click", e => { if (e.target.id === "ajustes") fechaAjustes(); });
 addEventListener("keydown", e => { if (e.key === "Escape") volta_(); });
-const volta_ = () => deixa() || fechaAjustes();
+const volta_ = () => deixa() || fechaAjustes() || $("#sem-servidor").hidden && voltaAcervo();
 
 /* ---------- servidor (so no app) ---------- */
 let noAr = null, procurando = false, outra = false, espera = 0;

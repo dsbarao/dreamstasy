@@ -8,6 +8,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314070c'/%3E%3Cpath d='M21 16a6 6 0 1 0-12 0 6 6 0 0 0 12 0M21 6v16' fill='none' stroke='%23ff7a9c' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="app/base.css">
 <link rel="stylesheet" href="app/temas.css">
+<link rel="stylesheet" href="app/acervo.css">
 <script src="app/temas.js"></script>
 </head>
 <body>
@@ -63,6 +64,30 @@
       <a class="ir ver" data-porta="8096"><span class="arte" id="arte-ver"></span><svg class="solto" viewBox="0 0 104 104" aria-hidden="true"><path d="M34 20v64l54-32z" class="a" stroke="#070b22" stroke-width="9" stroke-linejoin="round"/><path class="b" d="M38 28v24h40z"/></svg><span class="txt">Assistir<small>Jellyfin</small></span></a>
       <a class="ir segundo pedir" data-porta="5055"><span class="arte" id="arte-pedir"></span><svg class="solto" viewBox="0 0 104 104" aria-hidden="true"><path d="m68 68 22 22" stroke="#070b22" stroke-width="22" stroke-linecap="round"/><path d="m68 68 22 22" stroke="#fff8e6" stroke-width="10" stroke-linecap="round"/><circle cx="44" cy="44" r="32" class="b" stroke="#070b22" stroke-width="8"/><path d="M38 26h12v12h12v12H50v12H38V50H26V38h12z" class="a"/><ellipse cx="34" cy="28" rx="9" ry="6" fill="#fff" opacity=".8" transform="rotate(-35 34 28)"/></svg><span class="txt">Catálogo<small>filmes e séries, na Seerr</small></span></a>
     </nav>
+
+    <section id="acervo" hidden>
+      <div class="topo"><h2 tabindex="-1">Filmes e séries</h2></div>
+      <div id="jf-fora">
+        <p class="vazio">Entre uma vez com a sua conta do Jellyfin para ver as capas e continuar de onde parou.</p>
+        <div class="opcoes"><button type="button" id="jf-abre">Entrar no Jellyfin</button></div>
+        <form hidden>
+          <p class="erro" role="alert" hidden></p>
+          <label for="jf-usuario">Usuário do Jellyfin</label>
+          <input id="jf-usuario" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="128" required>
+          <label for="jf-senha">Senha do Jellyfin</label>
+          <input id="jf-senha" type="password" autocomplete="current-password" maxlength="256">
+          <button>Entrar</button>
+        </form>
+      </div>
+      <div id="jf-ferramentas" hidden><button type="button" class="quieto" data-tipo="Movie">Filmes</button><button type="button" class="quieto" data-tipo="Series">Séries</button><button type="button" class="quieto" data-tipo="Movie,Series">Buscar</button></div>
+      <div id="jf-dentro" hidden>
+        <p class="erro" id="jf-erro" role="alert" hidden></p>
+        <p class="vazio" id="jf-vazio" hidden>Nada na biblioteca ainda.</p>
+        <div id="jf-continua" hidden><h3>Continuar assistindo</h3><ul class="fileira"></ul></div>
+        <div id="jf-novos" hidden><h3>Chegaram há pouco</h3><ul class="fileira"></ul></div>
+        <p class="calmo">Conta: <span id="jf-quem"></span>. <button type="button" class="leve" id="jf-sai">Sair desta conta</button></p>
+      </div>
+    </section>
 
     <section id="conta" hidden>
       <div class="topo"><h2>Legendas em português</h2><button type="button" class="quieto" id="abre-conta" aria-controls="acesso"></button></div>
@@ -159,6 +184,17 @@
   </div>
 </main>
 
+<div id="estante" class="camada" role="dialog" aria-modal="true" aria-labelledby="t-estante" hidden>
+  <div class="topo"><button type="button" class="quieto jf-volta">Voltar</button><h2 id="t-estante"></h2></div>
+  <div class="filtros"><input id="jf-busca" type="search" autocomplete="off" spellcheck="false" maxlength="100" aria-label="Procurar"><select id="jf-ordem" aria-label="Ordem"><option value="nome">De A a Z</option><option value="novos">Chegaram há pouco</option><option value="ano">Mais recentes</option></select></div>
+  <ul class="grade"></ul>
+  <p class="calmo" id="jf-diz" role="status"></p><button type="button" class="quieto" id="jf-repete" hidden>Tentar de novo</button><div id="jf-fim"></div>
+</div>
+<div id="ficha" class="camada" role="dialog" aria-modal="true" aria-label="Sobre o título" hidden>
+  <div class="topo"><button type="button" class="quieto jf-volta">Voltar</button></div>
+  <div id="jf-corpo"></div>
+</div>
+
 <div id="ajustes" class="fundo" role="dialog" aria-modal="true" aria-labelledby="t-ajustes" hidden><div class="folha">
   <h2 id="t-ajustes">Tema</h2>
   <div id="lista"></div>
@@ -202,6 +238,7 @@
 </div></div>
 <script src="app/pecas.js"></script>
 <script src="app/inicio.js"></script>
+<script src="app/acervo.js"></script>
 <script src="app/ajustes.js"></script>
 </body>
 </html>

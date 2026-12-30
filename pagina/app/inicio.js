@@ -216,7 +216,7 @@ async function acompanha() {
     const [cod, e] = await chama("situacao");
     if (cod === 401) { window.App?.voltou(); return mostra(false); }
     if (cod !== 200) throw 0;
-    falhas = 0; window.App?.voltou(); if (!dentro) mostra(true); avisa($("#aviso")); pinta(e);
+    falhas = 0; window.App?.voltou(); if (!dentro) mostra(true); avisa($("#aviso")); pinta(e); pintaAcervo();
   } catch {
     if (ponte) { if (++falhas === 2) window.App.caiu(); }
     else if (++falhas === 3) { if (!dentro) mostra(true); texto($("#titulo"), "Sem sinal"); avisa($("#aviso"), "O servidor não está respondendo. Veja se ele está ligado."); }
@@ -238,7 +238,7 @@ $("#entrar").addEventListener("submit", async ev => {
   const onde = $("#entrar .erro"), b = $("#entrar button"); avisa(onde); b.disabled = true;
   try {
     const [cod, r] = await chama("entrar", {usuario: $("#usuario").value.trim(), senha: $("#senha").value});
-    if (cod === 200) { $("#senha").value = ""; await acompanha(); } else { avisa(onde, r.erro); $("#senha").select(); }
+    if (cod === 200) { await entraAcervo($("#usuario").value.trim(), $("#senha").value).catch(() => {}); $("#senha").value = ""; await acompanha(); } else { avisa(onde, r.erro); $("#senha").select(); }
   } catch { avisa(onde, "O servidor não está respondendo. Veja se ele está ligado."); }
   b.disabled = false;
 });
@@ -272,5 +272,5 @@ $("#desligar").addEventListener("click", () => mandaConta({desligar: true}));
 $("#abre-conta").addEventListener("click", ev => {
   abri = $("#acesso").hidden; depois(abri ? "0" : "1"); pintaConta(ultimas); if (abri) $("#site-usuario").focus(); else ev.target.focus();
 });
-$("#sair").addEventListener("click", async () => { try { await chama("sair", {agora: true}); } catch {} clearTimeout(relogio); mostra(false); });
+$("#sair").addEventListener("click", async () => { try { await chama("sair", {agora: true}); } catch {} clearTimeout(relogio); saiAcervo(); mostra(false); });
 if (!ponte) acompanha();  // no app, quem comeca e o ajustes.js, depois de achar o servidor

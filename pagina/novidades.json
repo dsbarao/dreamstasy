@@ -1,7 +1,7 @@
 {
   "projeto": "https://github.com/dsbarao/dreamstasy",
-  "versao": "0.13",
+  "versao": "0.14",
   "novidades": [
-    "O botão Pedir agora se chama Catálogo"
+    "Seus filmes e séries do Jellyfin aparecem na página: capas, busca, temporadas e continuar assistindo"
   ]
 }

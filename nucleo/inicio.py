@@ -381,8 +381,14 @@ def entra(u, s, de):
 
 
 TIPOS = {"css": "text/css", "js": "text/javascript"}
-REGRA = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self'; "
+REGRA = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src data:%s; connect-src 'self'%s; "
          "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+
+
+def regra(host):
+    """A pagina so fala com este servidor e com o Jellyfin do mesmo endereco."""
+    n = re.fullmatch(r"([A-Za-z0-9.-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\])(?::\d{1,5})?", host or "")
+    return REGRA % ((f" http://{n[1]}:8096",)*2 if n else ("", ""))
 
 
 def carrega():
@@ -405,7 +411,7 @@ class Inicio(BaseHTTPRequestHandler):
         b = corpo if isinstance(corpo, bytes) else json.dumps(corpo).encode()
         self.send_response(cod)
         for k, v in {"Content-Type": tipo + "; charset=utf-8", "Content-Length": str(len(b)), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
-                     "X-Content-Type-Options": "nosniff", "Content-Security-Policy": REGRA}.items():
+                     "X-Content-Type-Options": "nosniff", "Content-Security-Policy": regra(self.headers.get("Host"))}.items():
             self.send_header(k, v)
         if cookie is not None:
             self.send_header("Set-Cookie", f"dreamstasy={cookie}; HttpOnly; SameSite=Strict; Path=/; Max-Age={VALE if cookie else 0}")

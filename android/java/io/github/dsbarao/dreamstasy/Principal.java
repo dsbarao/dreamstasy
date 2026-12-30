@@ -43,7 +43,7 @@ import org.json.JSONObject;
 public final class Principal extends Activity {
     private static final String JELLYFIN = "org.jellyfin.mobile", TAILSCALE = "com.tailscale.ipn";
     private static final int PORTA_JELLYFIN = 8096;
-    private static final String REGRAS = "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self'; "
+    private static final String REGRAS = "default-src 'none'; script-src 'self'; style-src 'self'; img-src data: %1$s; connect-src 'self' %1$s; "
             + "base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
     private final ExecutorService fio = Executors.newSingleThreadExecutor();
@@ -205,7 +205,7 @@ public final class Principal extends Activity {
     /** Jellyfin abre no aplicativo dele, se existir; o resto abre numa aba do navegador, que volta para ca. */
     private void abreFora(Uri u) {
         if (!"http".equals(u.getScheme()) && !"https".equals(u.getScheme())) return;
-        if (u.getPort() == PORTA_JELLYFIN) {
+        if (u.getPort() == PORTA_JELLYFIN && u.getFragment() == null) {     // o app dele nao aceita abrir num titulo; o navegador, sim
             Intent app = getPackageManager().getLaunchIntentForPackage(JELLYFIN);
             if (app != null) { startActivity(app); return; }
         }
@@ -224,6 +224,8 @@ public final class Principal extends Activity {
     private final class Ponte {
         @JavascriptInterface public String tema() { return guardado.getString("tema", ""); }
         @JavascriptInterface public void guardaTema(String t) { guardado.edit().putString("tema", t).apply(); }
+        @JavascriptInterface public String conta() { return guardado.getString("jellyfin", ""); }
+        @JavascriptInterface public void guardaConta(String c) { guardado.edit().putString("jellyfin", c).apply(); }
         @JavascriptInterface public void barraClara(boolean claro) { runOnUiThread(() -> ajustaBarras(claro)); }
         @JavascriptInterface public int margemAlta() { return margemAlta; }
         @JavascriptInterface public int margemBaixa() { return margemBaixa; }
@@ -263,6 +265,7 @@ public final class Principal extends Activity {
         public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl();
             String caminho = u.getPath();
+            if ("http".equals(u.getScheme()) && jellyfin().equals(u.getAuthority())) return null;     // as capas e a biblioteca vem direto dele
             if (!"http".equals(u.getScheme()) || !atual.equals(u.getAuthority())) return resposta(403, "Recusado", "text/plain", null);
             if (!"GET".equals(r.getMethod())) return null;
             String nome = "/".equals(caminho) ? "index.html" : caminho != null && caminho.matches("/app/[a-z]+\\.(css|js)") ? caminho.substring(1) : null;
@@ -274,9 +277,12 @@ public final class Principal extends Activity {
             }
         }
 
+        /** O Jellyfin fica no mesmo endereco do servidor, na porta dele. */
+        private String jellyfin() { return atual.replaceFirst(":\\d+$", "") + ":" + PORTA_JELLYFIN; }
+
         private WebResourceResponse resposta(int codigo, String motivo, String tipo, java.io.InputStream corpo) {
             Map<String, String> c = new HashMap<>();
-            c.put("Content-Security-Policy", REGRAS);
+            c.put("Content-Security-Policy", String.format(REGRAS, "http://" + jellyfin()));
             c.put("Cache-Control", "no-store");
             c.put("X-Content-Type-Options", "nosniff");
             return new WebResourceResponse(tipo, "utf-8", codigo, motivo, c, corpo == null ? new ByteArrayInputStream(new byte[0]) : corpo);

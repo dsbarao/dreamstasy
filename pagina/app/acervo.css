@@ -1,0 +1,51 @@
+/* Filmes e series do Jellyfin: fileiras na tela inicial, a estante e a ficha de um titulo. As cores vem do tema */
+#acervo h2{outline:0}
+#acervo h3{font-size:17px;margin:20px 0 10px;color:var(--titulo)}
+#acervo form{max-width:440px;margin-top:14px}
+#acervo form button{width:100%}
+#jf-ferramentas{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+#jf-ferramentas[hidden]{display:none}
+#jf-ferramentas button{flex:1 1 90px}
+.fileira{display:flex;gap:14px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;padding:4px 4px 12px;margin:0 -4px;scrollbar-width:thin;scrollbar-color:var(--borda) transparent}
+.fileira li{flex:none;width:clamp(112px,30vw,146px);scroll-snap-align:start}
+.cartaz,.cartaz:hover{all:unset;display:block;width:100%;cursor:pointer;color:var(--texto);-webkit-tap-highlight-color:transparent}
+.cartaz:focus-visible{outline:3px solid var(--lampada);outline-offset:3px;border-radius:8px}
+.cartaz b,.cartaz small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cartaz b{font-size:15px;font-weight:600;margin-top:8px}.cartaz small{font-size:14px;color:var(--calmo);min-height:1.5em}
+.figura{display:block;position:relative;overflow:hidden;border-radius:8px;background:var(--campo);border:1px solid var(--risco)}
+.cartaz .figura,.dupla>.figura{aspect-ratio:2/3}
+.figura img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+.sem-capa{position:absolute;inset:0;display:grid;place-items:center;padding:10px;text-align:center;font-size:15px;font-weight:700;color:var(--calmo);overflow-wrap:anywhere}
+.selo{position:absolute;z-index:2;top:6px;right:6px;padding:1px 8px;border-radius:99px;background:rgba(0,0,0,.8);color:#fff;font-size:13px;font-weight:700}
+.figura .trilho{display:block;position:absolute;z-index:2;left:6px;right:6px;bottom:6px;margin:0;height:6px;background:rgba(0,0,0,.75)}
+@media (hover:hover){.cartaz:hover .figura,.episodio:hover .figura{border-color:var(--realce)}.cartaz:hover b{text-decoration:underline;text-underline-offset:3px}}
+
+.camada{position:fixed;inset:0;z-index:35;overflow-y:auto;overscroll-behavior:contain;background:var(--noite);padding:0 max(16px,(100vw - 1100px)/2) calc(32px + var(--baixo))}
+#ficha{z-index:36}
+.camada>.topo{position:sticky;top:0;z-index:4;margin:0 calc(-1*max(16px,(100vw - 1100px)/2)) 16px;padding:calc(10px + var(--alto)) max(16px,(100vw - 1100px)/2) 10px;background:var(--noite);justify-content:flex-start}
+.camada .topo h2{flex:1}
+.camada input,.camada select{margin:0;min-height:46px}
+.filtros{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}.filtros input{flex:1 1 220px;width:auto}
+.camada select{font:inherit;font-size:16px;color:var(--titulo);background:var(--campo);border:1.5px solid var(--borda);border-radius:8px;padding:8px 12px}
+.camada select:focus-visible{outline:3px solid var(--lampada);outline-offset:2px}
+.grade li{min-width:0}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(98px,28vw,150px),1fr));gap:18px 14px}
+#jf-diz{min-height:1.5em;margin:18px 0}
+.alto{position:relative;margin:-16px calc(-1*max(16px,(100vw - 1100px)/2)) 0;height:clamp(150px,38vw,380px);overflow:hidden}
+.alto:empty{height:24px}
+.alto .figura{position:absolute;inset:0;border:0;border-radius:0}.alto img{object-position:50% 25%}
+.alto::after{content:"";position:absolute;z-index:2;inset:0;background:linear-gradient(transparent 35%,var(--noite))}
+.dupla{position:relative;z-index:3;display:grid;grid-template-columns:clamp(104px,26vw,210px) 1fr;gap:18px 22px;align-items:end;margin-top:-64px}
+.alto:empty+.dupla{margin-top:0}
+.lado h2{font-size:clamp(23px,5vw,36px);margin-bottom:6px;overflow-wrap:anywhere}.lado p{margin:0 0 4px}.lado>.trilho{display:block}
+.lado .opcoes{margin-top:14px}.lado .ir{padding:13px 22px;min-width:150px}.lado .ir small{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sinopse{margin:20px 0;max-width:75ch;overflow-wrap:anywhere}
+.abas{display:flex;gap:10px;overflow-x:auto;padding:4px;margin:8px -4px 8px;scrollbar-width:thin}.abas button{flex:none}
+.abas [aria-pressed=true]{background:var(--neon);color:var(--sobre);border-color:var(--neon)}
+.episodio{display:grid;grid-template-columns:clamp(116px,30vw,200px) 1fr;gap:14px;padding:12px 2px;border-bottom:1px solid var(--risco);color:var(--texto);text-decoration:none;align-items:start}
+.episodio .figura{aspect-ratio:16/9}.episodio b{overflow-wrap:anywhere}.episodio small{display:block;color:var(--calmo);font-size:14px}
+div.episodio{opacity:.65}
+.resumo{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:15px;color:var(--calmo);margin-top:4px}
+@media (max-width:520px){.lado .opcoes{grid-column:1/-1}.lado .ir{flex:1 1 100%;font-size:18px}.dupla{align-items:start;margin-top:-40px}.lado{padding-top:44px}.alto:empty+.dupla .lado{padding-top:0}}
+[data-tema=nanquim] :is(.figura,.camada select,.camada input){border-radius:3px}
+.cenario .camada .topo{border-color:var(--borda)}

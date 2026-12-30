@@ -53,6 +53,7 @@ Windows 11, ou Windows 10 na última versão, com 8 GB de memória e 25 GB livre
 
 Fica em `http://ENDERECO-DO-SERVIDOR:7777`, com o mesmo usuário e senha. Só entra quem administra o Jellyfin.
 
+- **Filmes e séries:** a biblioteca do Jellyfin, com capas, busca, temporadas e continuar assistindo. Ao entrar na página, a mesma conta já serve. O botão Assistir abre a página do título no Jellyfin.
 - **Precisa de você:** downloads que terminaram mas não entraram na biblioteca, com o motivo. Cada um traz os botões que servem: guardar com o título certo, usar a versão nova, procurar outra ou descartar. O repetido que o próprio programa buscou é descartado sozinho.
 - **Downloads:** porcentagem, velocidade e tempo que falta. O que você apaga no Radarr ou no Sonarr sai também do qBittorrent; o que você pôs nele à mão fica.
 - **Legendas que faltam:** quantos episódios já têm, um botão para procurar na hora e outro para dispensar o que você não quer legendar.
