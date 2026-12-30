@@ -4,3 +4,6 @@ __pycache__/
 *.log
 *.chave
 *.tar.zst
+android/saida/
+*.p12
+*.apk

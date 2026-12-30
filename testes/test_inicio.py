@@ -17,9 +17,13 @@ class Inicio(unittest.TestCase):
         os.environ["DS_LENTO"] = "0.3"
         with socket.socket() as x:
             x.bind(("127.0.0.1", 0)); self.porta = x.getsockname()[1]
-        self.p = subprocess.Popen([sys.executable, "-B", RAIZ + "/nucleo/inicio.py"], env=os.environ | env | {"DS_PORTA_INICIO": str(self.porta), "DS_RITMO": "0.03"},
-                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        self.addCleanup(self.fecha); self.cookie = ""; self.espera(lambda: self.pede("/saude")[0] == 200)
+        self.env = os.environ | env | {"DS_PORTA_INICIO": str(self.porta), "DS_RITMO": "0.03"}; self.cookie = ""; self.liga(); self.addCleanup(self.fecha)
+
+    def liga(self):
+        self.p = subprocess.Popen([sys.executable, "-B", RAIZ + "/nucleo/inicio.py"], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.espera(lambda: self.pede("/saude")[0] == 200)
+
+    def religa(self): self.fecha(); self.liga()
 
     def fecha(self):
         self.p.kill(); saida = self.p.communicate()[0]; self.assertNotIn("Traceback", saida); self.assertNotIn(S, saida)
@@ -220,11 +224,33 @@ class Inicio(unittest.TestCase):
             py = subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import inicio; print(inicio.fonte(sys.argv[2]))", RAIZ + "/nucleo", p], capture_output=True, text=True)
             self.assertEqual((py.stdout.strip(), py.returncode), (str(f), 0), py.stderr[-300:])
 
+    def test_sessao_sobrevive_ao_reinicio(self):
+        self.entra(); f = self.m.config + "/inicio/sessoes.json"; valor = self.cookie.split("=", 1)[1]
+        self.assertEqual(os.stat(f).st_mode & 0o77, 0); self.assertNotIn(valor, open(f).read()); self.religa(); self.assertEqual(self.pede("/situacao")[0], 200)
+        velho = self.cookie; self.assertEqual(self.pede("/sair", {"a": 1})[0], 200); self.religa(); self.cookie = velho; self.assertEqual(self.pede("/situacao")[0], 401)
+        self.assertEqual(self.entra()[0], 200); os.remove(f); self.religa(); self.assertEqual(self.pede("/situacao")[0], 401)   # e o que a troca de senha faz
+        for ruim in ("{", "[1]", '{"x": 1}', json.dumps({"0" * 64: time.time() - 31 * 86400}), json.dumps({"0" * 64: "a"})):
+            with open(f, "w") as x: x.write(ruim)
+            self.religa(); self.assertEqual(self.pede("/situacao")[0], 401)
+
+    def test_o_app_reconhece_o_servidor(self):
+        self.assertEqual(self.pede("/saude"), (200, {"dreamstasy": True, "api": 1})); self.entra(); self.assertEqual(self.ve()["api"], 1)
+        java = open(RAIZ + "/android/java/io/github/dsbarao/dreamstasy/Servidor.java").read(); self.assertIn("API = 1;", java)
+
+    def test_aviso_do_app(self):
+        a = json.load(open(RAIZ + "/pagina/app.json")); numero, nome = open(RAIZ + "/android/versao").read().split(); projeto = json.load(open(RAIZ + "/pagina/novidades.json"))["projeto"]
+        self.assertEqual((a["versao"], a["nome"], a["arquivo"]), (int(numero), nome, f"{projeto}/releases/download/app-{nome}/dreamstasy.apk"))
+        self.assertRegex(a["sha256"], r"^[0-9a-f]{64}$"); self.assertGreater(a["tamanho"], 20000); self.assertTrue(a["novidades"])
+
     def test_pagina_fechada_para_fora(self):
         cod, html = self.pede("/"); regra = self.r.getheader("Content-Security-Policy")
         self.assertEqual(cod, 200); self.assertIn("default-src 'none'", regra); self.assertNotIn("unsafe", regra)
-        html = html.replace('href="https://www.opensubtitles.com/"', "", 1)  # unico endereco de fora, e so abre no clique
-        for x in ("https://", "cdn", " style=", " onclick=", "innerHTML ="): self.assertNotIn(x, html)
+        partes = re.findall(r'(?:src|href)="(app/[^"]+)"', html); self.assertEqual(sorted(partes), sorted("app/" + n for n in os.listdir(RAIZ + "/pagina/app")))
+        for p in partes:
+            cod, corpo = self.pede("/" + p); self.assertEqual((cod, self.r.getheader("Content-Type").split(";")[0]), (200, "text/css" if p.endswith("css") else "text/javascript")); html += corpo
+        for c in ("/app/", "/app/../inicio.html", "/app/base.css.novo", "/app/%2e%2e/novidades.json", "/novidades.json"): self.assertEqual(self.pede(c)[0], 404)
+        for x in ("https://www.opensubtitles.com/", "https://github.com/dsbarao/dreamstasy/releases/latest/download/dreamstasy.apk"): html = html.replace(f'href="{x}"', "", 1)  # unicos enderecos de fora, e so abrem no clique
+        for x in ("https://", "cdn", " style=", " onclick=", "innerHTML =", "@import", "url(http"): self.assertNotIn(x, html)
         self.assertIsNone(re.search(r"http://(?!www\.w3\.org|\$\{)", html))
 
 

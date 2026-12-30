@@ -281,7 +281,7 @@ if [ "$modo" = --senha ]; then
   echo "2/2 Trocando a senha"
   printf '%s\n' "$senha" | dc --progress quiet --profile configura run --rm -T --no-deps configura python /nucleo/configura.py senha ||
     para "uma parte já pode estar com a senha nova. Repita com a mesma senha nova para completar."
-  dc restart inicio >/dev/null 2>&1 || true # quem estava na página inicial entra de novo, com a senha nova
+  dc stop inicio >/dev/null 2>&1 || true; rm -f "$casa/config/inicio/sessoes.json"; dc start inicio >/dev/null 2>&1 || true # quem estava na página inicial entra de novo, com a senha nova
   exit 0
 fi
 
@@ -350,9 +350,10 @@ poe_usuario() { id dreamstasy >/dev/null 2>&1 || useradd --system --user-group -
 poe_arquivos() {
   [ "$aqui" != "$casa" ] || return 0
   rm -rf "$casa/nucleo" "$casa/pagina"
-  install -d "$casa/nucleo" "$casa/pagina"
+  install -d "$casa/nucleo" "$casa/pagina/app"
   install -m 644 "$aqui"/nucleo/*.{py,sh,npz,txt,yaml} "$casa/nucleo/"
   install -m 644 "$aqui/pagina/pagina.py" "$aqui"/pagina/*.html "$aqui/pagina/novidades.json" "$casa/pagina/"
+  install -m 644 "$aqui"/pagina/app/* "$casa/pagina/app/"
   install -m 644 "$aqui/compose.yaml" "$aqui/versao" "$casa/"
   install -m 755 "$aqui/instalar.sh" "$casa/"
 }

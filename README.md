@@ -57,6 +57,17 @@ Fica em `http://ENDERECO-DO-SERVIDOR:7777`, com o mesmo usuário e senha. Só en
 - **Downloads:** porcentagem, velocidade e tempo que falta. O que você apaga no Radarr ou no Sonarr sai também do qBittorrent; o que você pôs nele à mão fica.
 - **Legendas que faltam:** quantos episódios já têm, um botão para procurar na hora e outro para dispensar o que você não quer legendar.
 - **Programas:** avisa se algum parou.
+- **Ajustes:** sete temas. Cada aparelho guarda o seu.
+
+### App para Android
+
+A mesma página, em um app, para Android 8 ou mais novo.
+
+1. No celular, baixe o [app](https://github.com/dsbarao/dreamstasy/releases/latest/download/dreamstasy.apk) e abra o arquivo. O Android vai pedir para permitir a instalação.
+2. Em **Ajustes**, escreva o endereço do servidor, o mesmo da página inicial.
+3. Se você usa uma VPN como o Tailscale, escreva também o endereço de fora de casa. O app usa o que responder.
+
+Ele procura versões novas neste projeto e só instala se você aceitar. Fora de casa, sem VPN, não funciona: o servidor não fica aberto na internet. O Android pode vir a limitar apps instalados fora da loja; se ele recusar, use a página no navegador.
 
 ## Legendas
 
@@ -153,6 +164,14 @@ Os testes com os programas reais estão em [testes/real](testes/real/LEIA-ME.md)
 1. Mude o número em `versao` e em `pagina/novidades.json`, e escreva ali as novidades.
 2. Rode os testes, os simulados e os reais.
 3. Salve e rode `bash ferramentas/publica.sh`. Sem mais nada, ele só confere; com `--enviar`, envia. A marca `vNÚMERO` vai **antes** do ramo `principal`, porque o aviso aparece quando o ramo muda, e o pacote já precisa existir.
+
+### Lançar uma versão do app
+
+1. Mude `android/versao`: o número interno, que só cresce, e o nome.
+2. Rode `bash ferramentas/publica-app.sh "Uma novidade" "Outra"`. Ele monta, confere o que há dentro do APK e escreve `pagina/app.json`. Precisa do SDK do Android e do Java.
+3. Salve e use o `publica.sh`: ele envia o APK para as Releases **antes** do ramo, porque os celulares leem o `app.json` do ramo.
+
+A chave que assina o app fica fora do projeto, em `~/.local/share/dreamstasy-app`. Guarde uma cópia: sem ela, ninguém consegue atualizar o app.
 
 O campo `projeto` do `novidades.json` é o endereço do projeto, no Codeberg ou no GitHub. Vazio, nada é procurado.
 

@@ -4,11 +4,12 @@
 barreira.py preparado        arquivos prontos para o commit e a autoria
 barreira.py mensagem ARQ     texto do commit
 barreira.py tudo             todo o historico: arquivos, nomes, mensagens e autoria
+barreira.py apk ARQ          o que ha dentro do app montado
 
 Mostra onde achou e o tipo, nunca o texto achado. A lista pessoal fica fora do
 projeto; o caminho dela esta em: git config dreamstasy.listapessoal
 Com --sem-lista usa so as regras publicas (para a verificacao automatica online)."""
-import ipaddress, os, re, subprocess, sys
+import ipaddress, os, re, subprocess, sys, zipfile
 
 AUTORES = ("dsbarao <133532279+dsbarao@users.noreply.github.com>", "Equipe Dreamstasy <equipe@dreamstasy.invalid>")  # so estes, com e-mail que nao e de ninguem
 EMAIL = re.compile(r"[\w.+-]+@([\w-]+(?:\.[\w-]+)+)")
@@ -19,7 +20,7 @@ IP_OK = [ipaddress.ip_network(r) for r in ("0.0.0.0/32", "127.0.0.0/8", "192.0.2
 REGRAS = [
     ("pasta pessoal", re.compile(r"(?!/Users/(?:AuthenticateByName|Password)(?![\w/.-]))(?:/(?:home|Users)/|[A-Z]:\\+Users\\+)[A-Za-z0-9]")),
     ("chave do qBittorrent", re.compile(r"qbt_[A-Za-z0-9]{28}")),
-    ("chave", re.compile(r"(?<!sha256:)(?<!/resolve/)(?<![0-9A-Za-z])[0-9a-f]{32,}(?![0-9A-Za-z])")),
+    ("chave", re.compile(r'(?<!sha256:)(?<!"sha256": ")(?<!"sha-1":")(?<!/resolve/)(?<![0-9A-Za-z])[0-9a-f]{32,}(?![0-9A-Za-z])')),
     ("chave privada", re.compile(r"-----BEGIN [A-Z ]*PRIVATE" + " KEY-----")),
 ]
 METADADOS = (b"tEXt", b"iTXt", b"zTXt", b"eXIf", b"Exif\0", b"<x:xmpmeta", b"Photoshop 3.0")
@@ -91,6 +92,13 @@ def main(a):
                 achados.append("autoria ou fuso horario diferente do neutro (use TZ=UTC)")
     elif a[:1] == ["mensagem"] and len(a) == 2:
         achados += olha_texto("mensagem", open(a[1], encoding="utf-8").read(), termos)
+    elif a[:1] == ["apk"] and len(a) == 2:
+        with zipfile.ZipFile(a[1]) as z:
+            for nome in z.namelist():
+                dados = z.read(nome)
+                achados += olha_arquivo(nome, dados, termos)
+                if b"\0" in dados[:8192]:                       # o Android guarda textos com um zero entre as letras
+                    achados += olha_arquivo(nome, dados.replace(b"\0", b""), termos)
     elif a == ["tudo"]:
         vistos = set()
         for linha in git("rev-list", "--all", "--objects").decode().splitlines():

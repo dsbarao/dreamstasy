@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nome">Dreamstasy</string>
+    <string name="sem_navegador">Nenhum navegador encontrado neste aparelho</string>
+</resources>

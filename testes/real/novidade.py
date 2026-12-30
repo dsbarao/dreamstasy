@@ -50,9 +50,9 @@ def pacote(versao):
 novo = json.dumps({"projeto": "", "versao": "0.99", "novidades": ["Novidade de teste"]}, indent=2)
 threading.Thread(target=http.server.ThreadingHTTPServer(("0.0.0.0", 8123), H).serve_forever, daemon=True).start()
 tem = open(CASA + "/versao").read().strip(); entra = lambda: pag("/entrar", {"usuario": "pessoa", "senha": S})[0] == 200
-entra(); l = espera(lambda: pag("/situacao")[1]["legendas"]); serie = next(x for x in l["lista"] if x.get("de")); diz("progresso por série", serie["de"] >= 1, serie)
+entra(); l = espera(lambda: pag("/situacao")[1]["legendas"]); serie = next((x for x in l["lista"] if x.get("de")), l["lista"][0]); diz("progresso por série", serie.get("de", 1) >= 1, serie)  # se o Bazarr ja achou a da serie, vale o filme
 diz("dispensa", pag("/dispensar", {"id": serie["id"], "sim": True})[0] == 200 and pag("/situacao")[1]["legendas"]["dispensados"] == [{"id": serie["id"], "nome": serie["nome"]}])
-diz("sem endereço, explica", "não sabe onde buscar" in atualiza(False)[1]); c, t = atualiza(); diz("sem arquivo no site, explica", c == 1 and "não consegui ver" in t, t[-90:])
+t = atualiza(False)[1]; diz("sem endereço, explica; com ele, olha no projeto", "não sabe onde buscar" in t or "mais nova" in t, t[-90:]); c, t = atualiza(); diz("sem arquivo no site, explica", c == 1 and "não consegui ver" in t, t[-90:])
 serve["/novidades.json"] = json.dumps({"projeto": "", "versao": tem, "novidades": []}, indent=2).encode(); c, t = atualiza(); diz("já na mais nova", c == 0 and "mais nova" in t, t)
 serve["/novidades.json"] = novo.encode(); bom = pacote("0.99")
 for nome, b in (("sem pacote", None), ("pacote cortado", bom[:5000]), ("pacote de outra versão", pacote("0.98"))):

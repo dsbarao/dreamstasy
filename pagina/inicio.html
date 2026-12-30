@@ -2,125 +2,21 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Dreamstasy</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314070c'/%3E%3Cpath d='M21 16a6 6 0 1 0-12 0 6 6 0 0 0 12 0M21 6v16' fill='none' stroke='%23ff7a9c' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
-<style>
-:root{
-  --noite:#14070c; --palco:#1e0a12; --veludo:#6d1533; --fundo-veludo:#2b0714;
-  --neon:#ff5c86; --nucleo:#ffe1e8; --lampada:#ffb95e; --creme:#f7e9d2; --tinta:#1d0f12; --texto:#f3dfe0; --calmo:#c9a3a9;
-  --letreiro:"Avenir Next Condensed","Roboto Condensed","Arial Narrow","Liberation Sans Narrow","Noto Sans Condensed","Helvetica Neue",Arial,sans-serif;
-  color-scheme:dark;
-}
-*{box-sizing:border-box}
-html{background:var(--noite)}
-body{margin:0;min-height:100vh;min-height:100dvh;color:var(--texto);font:17px/1.5 system-ui,"Segoe UI",Roboto,"Noto Sans",sans-serif;overflow-x:hidden;
-  background:radial-gradient(70vw 60vh at 50% 12%,#3d0f22 0,transparent 70%),var(--noite)}
-[hidden]{display:none!important}
-.cortina{position:fixed;top:0;bottom:0;width:max(14px,7vw);z-index:0;
-  background:linear-gradient(180deg,rgba(20,7,12,.55),transparent 22%,transparent 60%,rgba(20,7,12,.8)),
-  repeating-linear-gradient(90deg,var(--fundo-veludo) 0,var(--veludo) 14px,#8f2347 20px,#4c0e25 34px,var(--fundo-veludo) 46px)}
-.cortina.e{left:0;box-shadow:12px 0 40px rgba(0,0,0,.55)}
-.cortina.d{right:0;transform:scaleX(-1);box-shadow:12px 0 40px rgba(0,0,0,.55)}
-main{position:relative;z-index:1;width:min(900px,100% - 2*max(14px,7vw) - 32px);margin:auto;padding:28px 0 40px}
-
-/* placa e letreiro */
-header{display:grid;grid-template-columns:auto 1fr;gap:clamp(20px,4vw,44px);align-items:center;margin-bottom:30px}
-.placa{display:grid;justify-items:center;gap:12px}
-.placa svg{display:block;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.yume{width:92px}
-.yume path{stroke:var(--nucleo);stroke-width:7.5;filter:drop-shadow(0 0 3px var(--neon)) drop-shadow(0 0 12px #ff2f66)}
-.nome{width:138px;stroke:var(--nucleo);stroke-width:5;filter:drop-shadow(0 0 3px var(--lampada)) drop-shadow(0 0 10px rgba(255,150,60,.75))}
-.letreiro{background:#4a1a28;border-radius:6px;padding:0 9px;box-shadow:0 0 0 5px #3a1420,0 0 46px rgba(255,214,150,.2)}
-.letreiro::before,.letreiro::after{content:"";display:block;height:18px;background:radial-gradient(circle,#fff 0 2px,var(--lampada) 2.6px 4px,transparent 4.6px) 0 0/18px 18px round}
-.letreiro h1{margin:0;background:var(--creme);min-height:2.2em;font:800 clamp(23px,3.4vw,36px)/1.2 var(--letreiro);letter-spacing:.045em;text-transform:uppercase;
-  text-align:center;text-wrap:balance;color:var(--tinta);display:grid;align-content:center;padding:4px 10px}
-
-p{margin:0 0 14px}
-h2{font-size:21px;line-height:1.25;margin:0;color:#fff}
-label{display:block;font-weight:600;margin:0 0 5px}
-.calmo{color:var(--calmo);font-size:15px}
-input{width:100%;font:inherit;font-size:18px;color:#fff;background:#2a1019;border:1.5px solid #7a4152;border-radius:8px;padding:12px 14px;margin:0 0 16px}
-:is(input,button,a,summary):focus-visible{outline:3px solid var(--lampada);outline-offset:2px}
-button,.ir{font:inherit;font-weight:700;line-height:1.2;cursor:pointer;border:0;border-radius:8px;background:var(--neon);color:#23060f;text-align:center;text-decoration:none;display:block}
-button{padding:11px 18px}
-button:hover,.ir:hover{background:#ff7d9f}
-button:disabled{background:#4b2a34;color:var(--calmo);cursor:default}
-#entrar button{width:100%;font-size:19px;padding:16px 22px}
-#entrar{max-width:440px;margin:auto}
-.leve{all:unset;cursor:pointer;text-decoration:underline;text-underline-offset:3px;font-size:15px;padding:6px 0}
-.leve:hover{all:unset;cursor:pointer;color:#fff;text-decoration:underline;text-underline-offset:3px;font-size:15px;padding:6px 0}
-.erro{background:#3b0d15;border:1.5px solid #ff8f8f;border-radius:8px;padding:12px 14px;margin:0 0 16px;color:#ffdcdc;overflow-wrap:anywhere}
-
-.atalhos{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.ir{font-size:20px;padding:18px 22px}
-.ir small{display:block;font-weight:500;font-size:15px;margin-top:3px}
-.ir.segundo{background:var(--creme);color:var(--tinta)}
-.ir.segundo:hover{background:#fff6e6}
-
-section{margin-top:34px}
-.topo{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;padding-bottom:10px;border-bottom:1.5px solid #5a2a39}
-ul{list-style:none;margin:0;padding:0}
-.linha{padding:12px 2px;border-bottom:1px solid #43202c}
-.linha b{overflow-wrap:anywhere;font-weight:600}
-.par{display:flex;justify-content:space-between;gap:6px 18px}
-.par b{min-width:0}
-.par span{white-space:nowrap;font-variant-numeric:tabular-nums}
-.trilho{height:6px;border-radius:3px;background:#43202c;margin-top:9px;overflow:hidden}
-.trilho i{display:block;height:100%;width:100%;transform-origin:0 50%;background:var(--lampada);border-radius:3px;transition:transform .8s linear}
-.vazio{padding:12px 2px 0;margin:0;color:var(--calmo)}
-.opcoes{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
-#parados{background:#35111c;border:1.5px solid var(--lampada);border-radius:10px;padding:18px 20px 8px}
-#parados .topo{border-color:#7a4a3a}
-#parados .linha:last-child{border:0}
-summary{cursor:pointer;padding:10px 2px;color:var(--calmo);font-size:15px}
-.quieto{background:none;border:1.5px solid #7a4152;color:var(--texto);font-weight:600;font-size:15px;padding:7px 14px}
-.quieto:hover{background:#3a1622}
-.falta{display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:center}
-.falta .trilho{margin-top:4px}
-#nova{background:#35111c;border:1.5px solid var(--lampada);border-radius:10px;padding:18px 20px}
-#nova ul{list-style:disc;padding:12px 0 4px 22px}
-#nova p{margin:10px 0 0}
-code{display:block;font:15px/1.4 ui-monospace,Consolas,monospace;background:#14070c;border-radius:8px;padding:12px 14px;margin-top:8px;overflow-wrap:anywhere;user-select:all}
-#ajudante{margin-top:18px}
-#ajudante p{margin:8px 0 0}
-#ajuda-liga{background:#24101a;border-radius:10px;padding:10px 16px 14px;margin-top:10px}
-#conta{background:#35111c;border:1.5px solid var(--lampada);border-radius:10px;padding:18px 20px}
-#conta .topo{border-color:#7a4a3a}
-#conta h3{font-size:18px;margin:0 0 12px;color:#fff}
-#conta p{margin:12px 0 0}
-#conta .erro{margin:12px 0}
-#conta form>button:not(.leve){width:100%;font-size:18px;padding:15px 18px}
-#conta .leve{margin-top:10px}
-#acesso{display:grid;grid-template-columns:1fr 1fr;gap:24px 36px;margin-top:20px}
-#acesso[hidden]{display:none}
-#conta.pronta{background:none;border:0;padding:0}
-.programas{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:0 24px}
-.programas a{display:grid;grid-template-columns:14px 1fr;gap:12px;align-items:center;padding:11px 2px;border-bottom:1px solid #43202c;color:var(--texto);text-decoration:none}
-.programas a:hover b{text-decoration:underline;text-underline-offset:3px}
-.programas i{width:11px;height:11px;border-radius:50%;background:#4b2a34;justify-self:center}
-.programas .ligado i{background:#fff3dc;box-shadow:0 0 5px 2px var(--lampada),0 0 14px 3px rgba(255,170,80,.6)}
-.programas .desligado i{background:none;border:2.5px solid #ff8f8f}
-.programas small{display:block;color:var(--calmo);font-size:15px;line-height:1.3}
-a{color:#ffc2d0}
-footer{margin-top:30px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 20px}
-footer p{margin:0;padding:6px 0}
-
-@media (max-width:620px){
-  header{gap:18px}.yume{width:58px}.nome{width:88px}
-  .programas{grid-template-columns:1fr}
-  #acesso{grid-template-columns:1fr}
-  .par{flex-wrap:wrap}.par b{flex:1 1 100%}
-}
-@media (max-width:400px){.atalhos{grid-template-columns:1fr}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
-</style>
+<link rel="stylesheet" href="app/base.css">
+<link rel="stylesheet" href="app/temas.css">
+<script src="app/temas.js"></script>
 </head>
 <body>
+<div id="ceu" aria-hidden="true"><canvas id="raios" width="700" height="700"></canvas><div id="cena"></div></div>
 <div class="cortina e" aria-hidden="true"></div><div class="cortina d" aria-hidden="true"></div>
 <main>
+  <div id="barra"><button type="button" class="quieto" id="abre" aria-haspopup="dialog">Ajustes</button></div>
   <header>
+    <canvas id="pecas" aria-hidden="true"></canvas>
     <div class="placa" role="img" aria-label="Dreamstasy">
     <svg class="yume" viewBox="10 4 180 208" aria-hidden="true">
       <path d="M26 30H174"/><path d="M72 11V49"/><path d="M128 11V49"/>
@@ -141,6 +37,12 @@ footer p{margin:0;padding:6px 0}
       <path d="M430 21V41a17 17 0 0 0 34 0M464 21V64a17 17 0 0 1-32 7"/>
     </svg>
     </div>
+    <svg id="letreiro" viewBox="-10 -8 622 396" role="img" aria-label="Dreamstasy, comfort streaming"><defs><linearGradient id="lt" x2="0" y2="1"><stop class="t1"/><stop class="t2" offset=".45"/><stop class="t3" offset=".55"/><stop class="t4" offset="1"/></linearGradient>
+      <path id="l" fill-rule="evenodd" d="M28 8L102 8L126.4 36L109.6 120L74 148L0 148zM59.2 42L81.2 42L85.6 50L74.4 106L66.8 114L44.8 114zM140 8L218 8L237.6 30L228.8 74L207.2 92L218 148L176 148L169.6 100L159.6 100L150 148L112 148zM171.6 40L191.6 40L196.4 46L192.8 64L185.6 70L165.6 70zM254 8L346 8L339.2 42L285.2 42L281.4 61L325.4 61L318.8 94L274.8 94L270.8 114L324.8 114L318 148L226 148zM384 8L430 8L432 148L392 148L392.2 122L376.2 122L366 148L326 148zM399.4 46L397.2 92L383.2 92zM468 8L508 8L520 58L552 8L592 8L564 148L528 148L542.8 74L516.4 116L500.4 116L490.8 74L476 148L440 148zM74 172L146 172L139.2 206L87.2 206L80 212L78.4 220L83.2 226L117.2 226L135.2 246L126.4 290L100 312L26 312L32.8 278L84.8 278L92 272L93.2 266L88.4 260L54.4 260L36.4 240L45.6 194zM158 172L258 172L250.8 208L219.8 208L199 312L161 312L181.8 208L150.8 208zM296 172L342 172L344 312L304 312L304.2 286L288.2 286L278 312L238 312zM311.4 210L309.2 256L295.2 256zM404 172L476 172L469.2 206L417.2 206L410 212L408.4 220L413.2 226L447.2 226L465.2 246L456.4 290L430 312L356 312L362.8 278L414.8 278L422 272L423.2 266L418.4 260L384.4 260L366.4 240L375.6 194zM488 172L530 172L533.8 218L556 172L598 172L544.4 260L534 312L496 312L506.4 260z"/></defs>
+      <g transform="translate(2 2)"><g class="sombra"><use href="#l" y="16"/><use href="#l" y="8"/><use href="#l"/></g>
+      <g class="lado"><use href="#l" y="13"/><use href="#l" y="10"/><use href="#l" y="7"/><use href="#l" y="4"/></g>
+      <use href="#l" class="face" fill="url(#lt)"/></g><text class="frase" x="300" y="372" text-anchor="middle">comfort streaming</text></svg>
+    <p id="simples">Dreamstasy<small>comfort streaming</small></p>
     <div class="letreiro"><h1 id="titulo" aria-live="polite">Boa sessão</h1></div>
   </header>
   <noscript><p>Esta página precisa do JavaScript ligado.</p></noscript>
@@ -158,8 +60,8 @@ footer p{margin:0;padding:6px 0}
   <div id="painel" hidden>
     <p class="erro" id="aviso" role="alert" hidden></p>
     <nav class="atalhos" aria-label="Principais">
-      <a class="ir" data-porta="8096">Assistir<small>Jellyfin</small></a>
-      <a class="ir segundo" data-porta="5055">Pedir<small>filmes e séries, na Seerr</small></a>
+      <a class="ir ver" data-porta="8096"><span class="arte" id="arte-ver"></span><svg class="solto" viewBox="0 0 104 104" aria-hidden="true"><path d="M34 20v64l54-32z" class="a" stroke="#070b22" stroke-width="9" stroke-linejoin="round"/><path class="b" d="M38 28v24h40z"/></svg><span class="txt">Assistir<small>Jellyfin</small></span></a>
+      <a class="ir segundo pedir" data-porta="5055"><span class="arte" id="arte-pedir"></span><svg class="solto" viewBox="0 0 104 104" aria-hidden="true"><path d="m68 68 22 22" stroke="#070b22" stroke-width="22" stroke-linecap="round"/><path d="m68 68 22 22" stroke="#fff8e6" stroke-width="10" stroke-linecap="round"/><circle cx="44" cy="44" r="32" class="b" stroke="#070b22" stroke-width="8"/><path d="M38 26h12v12h12v12H50v12H38V50H26V38h12z" class="a"/><ellipse cx="34" cy="28" rx="9" ry="6" fill="#fff" opacity=".8" transform="rotate(-35 34 28)"/></svg><span class="txt">Pedir<small>filmes e séries, na Seerr</small></span></a>
     </nav>
 
     <section id="conta" hidden>
@@ -226,7 +128,14 @@ footer p{margin:0;padding:6px 0}
         </div>
         <p class="calmo" id="ajuda-conta"></p>
       </div>
+      <details id="prontas" hidden><summary></summary><ul></ul></details>
       <details id="quietos" hidden><summary></summary><p class="calmo">Não contam como falta. Se a legenda aparecer, ela entra do mesmo jeito.</p><ul></ul></details>
+    </section>
+
+    <section id="biblioteca" hidden>
+      <div class="topo"><h2>Biblioteca</h2><span class="calmo"></span></div>
+      <ul></ul>
+      <details hidden><summary></summary><ul></ul></details>
     </section>
 
     <section>
@@ -241,244 +150,50 @@ footer p{margin:0;padding:6px 0}
     </footer>
   </div>
 </main>
-<script>
-"use strict";
-const $ = s => document.querySelector(s);
-const PROGRAMAS = [["Jellyfin", 8096, "assistir"], ["Seerr", 5055, "pedir"], ["Radarr", 7878, "ajustes de filmes"], ["Sonarr", 8989, "ajustes de séries"],
-  ["Bazarr", 6767, "legendas"], ["Prowlarr", 9696, "fontes de busca"], ["qBittorrent", 8080, "downloads"]];
-const PALAVRA = {movendo: "guardando", conferindo: "conferindo", preparando: "preparando", parado: "sem ninguém enviando", erro: "com erro", fila: "na fila", pausado: "pausado"};
-let dentro = false, falhas = 0, relogio = 0, procurei = 0, mandando = false, ultimas = null, certeza = null, parados = [];
 
-function cria(tag, classe, texto, ...filhos) {
-  const e = document.createElement(tag);
-  if (classe) e.className = classe;
-  if (texto) e.textContent = texto;
-  e.append(...filhos); return e;
-}
-const era = new WeakMap();
-function troca(alvo, filhos) {  // so mexe na tela quando algo mudou: preserva o foco e o clique
-  const nova = cria("div", "", "", ...filhos);
-  if (era.get(alvo) === nova.innerHTML) return;
-  const id = alvo.contains(document.activeElement) && document.activeElement.dataset.chave;
-  era.set(alvo, nova.innerHTML); alvo.replaceChildren(...nova.childNodes);
-  if (id) [...alvo.querySelectorAll("button")].find(b => b.dataset.chave === id)?.focus();
-}
-const texto = (e, t) => { if (e.textContent !== t) e.textContent = t; };
-const numero = (v, casas = 0) => v.toLocaleString("pt-BR", {maximumFractionDigits: casas});
-function tamanho(b) { let i = 0; for (; b >= 1000 && i < 4; i++) b /= 1000; return numero(b, i > 2 ? 1 : 0) + " " + ["B", "kB", "MB", "GB", "TB"][i]; }
-function tempo(s) { return s < 90 ? "menos de 2 min" : s < 5400 ? Math.round(s / 60) + " min" : s < 129600 ? numero(s / 3600) + " h" : numero(s / 86400) + " dias"; }
-function avisa(onde, t) { onde.textContent = t || ""; onde.hidden = !t; }
+<div id="ajustes" class="fundo" role="dialog" aria-modal="true" aria-labelledby="t-ajustes" hidden><div class="folha">
+  <h2 id="t-ajustes">Tema</h2>
+  <div id="lista"></div>
+  <div id="so-app" hidden>
+    <h2>Servidor</h2>
+    <p class="calmo" id="onde"></p>
+    <form id="enderecos">
+      <label for="casa-end">Endereço em casa</label>
+      <input id="casa-end" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="260" placeholder="o que o instalador mostrou">
+      <label for="fora-end">Endereço fora de casa (opcional)</label>
+      <input id="fora-end" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="260" placeholder="por exemplo, o do Tailscale">
+      <p class="erro" id="erro-end" role="alert" hidden></p>
+      <button class="quieto">Usar estes endereços</button>
+    </form>
+    <h2>Aplicativo</h2>
+    <p class="calmo" id="versao-app" role="status"></p>
+    <button type="button" class="quieto" id="ve-versao">Procurar atualização</button>
+  </div>
+  <div id="so-pagina">
+    <h2>No celular</h2>
+    <p class="calmo">O app para Android traz esta mesma tela, com aviso quando o servidor não responde. O Android vai pedir para permitir a instalação.</p>
+    <a class="ir segundo" id="baixa-app" href="https://github.com/dsbarao/dreamstasy/releases/latest/download/dreamstasy.apk" rel="noreferrer">Baixar o app<small>para Android 8 ou mais novo</small></a>
+  </div>
+  <button type="button" id="fecha">Fechar</button>
+</div></div>
 
-async function chama(caminho, corpo) {
-  const r = await fetch(caminho, corpo ? {method: "POST", headers: {"Content-Type": "application/json", "X-Dreamstasy": "1"}, body: JSON.stringify(corpo)} : {});
-  return [r.status, await r.json()];
-}
+<div id="atualiza" class="fundo" role="dialog" aria-modal="true" aria-labelledby="t-atualiza" hidden><div class="folha">
+  <h2 id="t-atualiza">Tem versão nova do app</h2>
+  <p id="qual"></p>
+  <ul id="novidades"></ul>
+  <div class="trilho" id="baixando-app" hidden><i></i></div>
+  <p class="calmo" id="passo" role="status"></p>
+  <div class="opcoes"><button type="button" id="aceita">Atualizar agora</button><button type="button" class="quieto" id="depois">Deixar pra depois</button></div>
+</div></div>
 
-function mostra(sim) {
-  dentro = sim; $("#entrar").hidden = sim; $("#painel").hidden = !sim;
-  if (!sim) { texto($("#titulo"), "Entrar"); ($("#usuario").value ? $("#senha") : $("#usuario")).focus(); }
-}
-
-function bonito(n) {  // "Nome.Da.Serie.S08E07.1080p.WEB-GRUPO" vira "Nome Da Serie · T8 E7"
-  const s = n.replace(/\.(mkv|mp4|avi)$/i, "").replace(/^\[[^\]]*\]\s*/, "").replace(/[._]+/g, " ").trim();
-  let m = s.match(/^(.+?)[ -]*\bS(\d{1,2})(?: ?E(\d{1,3})(?: ?- ?E?(\d{1,3})(?!\d))?)?(?!\d)/i);
-  if (m) return m[1].replace(/[ ([-]+$/, "").replace(/ \(?((?:19|20)\d\d)\)?$/, " ($1)") + ` · T${+m[2]}` + (m[4] ? ` E${+m[3]} a E${+m[4]}` : m[3] ? ` E${+m[3]}` : " completa");
-  const curto = s.replace(/[ ([]+(2160p|1080p|720p|480p|WEB|BluRay|x26[45]|HEVC)\b.*$/i, "");
-  m = curto.match(/^(.+)[ ([]+((?:19|20)\d\d)\b/);
-  return m ? `${m[1].replace(/[ -]+$/, "")} (${m[2]})` : curto || n;
-}
-function nome(n) { const b = cria("b", "", bonito(n)); b.title = n; return b; }
-
-function linhaDownload(d) {
-  const partes = d.situacao === "baixando"
-    ? [numero(Math.floor(d.pct)) + "%", d.velocidade && tamanho(d.velocidade) + "/s", d.falta && "falta " + tempo(d.falta)] : [d.pct < 100 && numero(Math.floor(d.pct)) + "%", PALAVRA[d.situacao]];
-  const barra = cria("i"), li = cria("li", "linha", "", cria("div", "par", "", nome(d.nome), cria("span", "calmo", partes.filter(Boolean).join(" · "))), cria("div", "trilho", "", barra));
-  barra.dataset.pct = d.pct; return li;
-}
-function pintaDownloads(d) {
-  const s = $("#downloads"), [lista, prontos] = s.querySelectorAll("ul"), v = s.querySelector(".vazio"), mais = s.querySelector("details");
-  if (!d || d.erro) { texto(v, d ? "O qBittorrent não está respondendo." : "Olhando…"); v.hidden = false; troca(lista, []); mais.hidden = true; texto(s.querySelector("span"), ""); return; }
-  const indo = d.lista.filter(x => x.situacao !== "baixado"), feitos = d.lista.filter(x => x.situacao === "baixado");
-  texto(s.querySelector(".topo span"), d.velocidade ? tamanho(d.velocidade) + "/s" : "");
-  v.hidden = indo.length > 0; texto(v, "Nada baixando agora.");
-  troca(lista, indo.map(linhaDownload));
-  for (const b of lista.querySelectorAll("i")) b.style.transform = `scaleX(${b.dataset.pct / 100})`;
-  mais.hidden = !feitos.length; texto(mais.querySelector("summary"), feitos.length === 1 ? "1 já baixado" : feitos.length + " já baixados");
-  troca(prontos, feitos.map(x => cria("li", "linha", "", cria("div", "par", "", nome(x.nome), cria("span", "calmo", tamanho(x.tamanho))))));
-}
-
-function pintaParados(lista) {
-  parados = lista;
-  $("#parados").hidden = !lista.length;
-  troca($("#parados ul"), lista.map(p => {
-    const li = cria("li", "linha", "", p.situacao === "guardado" ? cria("b", "", p.nome) : nome(p.nome));
-    if (p.situacao === "guardado") { li.append(cria("div", "calmo", p.texto || "Guardado na biblioteca.")); return li; }
-    li.append(cria("div", "calmo", p.motivo + "."));
-    if (p.dica) li.append(cria("div", "", p.dica + "."));
-    if (p.aviso) li.append(cria("div", "", p.aviso));
-    if (p.situacao === "importando") li.append(cria("div", "", p.fazendo || "Guardando…"));
-    else if (certeza?.id === p.id && p.opcoes[certeza.opcao]?.nome === certeza.nome) {
-      const b = (rotulo, sim, classe) => { const x = cria("button", classe, rotulo); x.type = "button"; x.dataset.chave = p.id + sim; x.dataset[sim] = "1"; return x; };
-      li.append(cria("div", "", p.opcoes[certeza.opcao].pergunta), cria("div", "opcoes", "", b("Sim", "sim", ""), b("Cancelar", "nao", "leve")));
-    } else if (p.opcoes.length) {
-      const nomes = p.opcoes.some(o => o.tipo === "importa");
-      const bs = p.opcoes.map((o, n) => {
-        const b = cria("button", o.tipo === "descarta" || nomes && o.tipo !== "importa" ? "leve" : "", (o.tipo === "importa" ? "É " : "") + o.nome);
-        b.type = "button"; b.dataset.chave = p.id + n; b.dataset.id = p.id; b.dataset.opcao = n; b.dataset.nome = o.nome; if (o.pergunta) b.dataset.pergunta = "1"; return b;
-      });
-      if (p.opcoes[0].detalhe) li.append(cria("div", "calmo", p.opcoes[0].detalhe + "."));
-      li.append(cria("div", "opcoes", "", ...bs));
-    } else {
-      const a = cria("a", "", "Ver no " + p.programa); a.href = endereco(PROGRAMAS.find(x => x[0] === p.programa)[1]); a.target = "_blank"; a.rel = "noreferrer";
-      li.append(cria("div", "", "", a));
-    }
-    return li;
-  }));
-}
-
-function pintaLegendas(l, espera) {
-  const s = $("#legendas"), v = s.querySelector(".vazio"), b = $("#procurar"), recente = espera > 480;
-  const tem = l && !l.erro && l.total > 0;
-  b.hidden = !tem || !l.sites; b.disabled = espera > 0 || Date.now() - procurei < 3000;
-  texto(b, recente ? "Procurando…" : espera > 0 ? `De novo em ${Math.ceil(espera / 60)} min` : "Procurar agora");
-  texto(v, !l ? "Olhando…" : l.erro ? "O Bazarr não está respondendo." : !l.total ? "Nenhuma. Tudo com legenda." : !l.sites ? "Nenhum site de legendas está ligado no Bazarr."
-    : recente ? "Procurando nos sites. O que chegar sai desta lista." : "Os sites ainda não têm. O Bazarr continua procurando sozinho.");
-  const botao = (x, sim) => { const b = cria("button", "quieto", sim ? "Dispensar" : "Voltar"); b.type = "button"; b.dataset.chave = x.id; b.dataset.sim = +sim; b.setAttribute("aria-label", b.textContent + ": " + x.nome); return b; };
-  troca(s.querySelector("ul"), tem ? l.lista.map(x => {
-    const meio = cria("div", "", "", cria("b", "", x.nome));
-    if (x.de) {
-      const i = cria("i"); i.dataset.parte = x.com / x.de;
-      meio.append(cria("div", "calmo", `${x.com} de ${x.de} com legenda`), cria("div", "trilho", "", i));
-    }
-    return cria("li", "linha falta", "", meio, botao(x, true));
-  }) : []);
-  for (const i of s.querySelectorAll("ul i")) i.style.transform = `scaleX(${i.dataset.parte})`;
-  const q = $("#quietos"), fora = l?.dispensados || [];
-  q.hidden = !fora.length; texto(q.querySelector("summary"), `Dispensados (${fora.length})`);
-  troca(q.querySelector("ul"), fora.map(x => cria("li", "linha falta", "", cria("b", "", x.nome), botao(x, false))));
-}
-function pintaPlaca(p) {
-  const pode = p?.pode; $("#ajuda-liga code").hidden = !pode || p.windows;
-  texto($("#ia-como"), !p ? "" : !pode ? `Neste computador ela não está disponível. ${p.motivo} É preciso uma placa igual ou melhor que a RTX 2060 de 6 GB.`
-    : `Sua placa de vídeo (${p.placa}) dá conta. ` + (p.windows ? "Para ligar, abra de novo o Instalar no Windows e escolha a opção 5." : "Para ligar:"));
-}
-function pintaAjudante(a, l) {
-  const d = $("#ajudante"); d.hidden = !a; if (!a) return;
-  const n = a.agora, i = a.ia, baixa = i?.fase === "baixando", pct = n ? n.pct : baixa ? i.pct : null;
-  const diz = n ? `${n.fase === "ouvindo" ? "Ouvindo" : "Traduzindo"} ${n.nome}: ${n.pct}%` : baixa ? `Baixando a IA, parte ${i.parte} de ${i.de}: ${i.pct}%` : i?.fase === "parou" ? "O download da IA parou. Tento de novo sozinho."
-    : a.conferindo ? `Conferindo com o som: ${bonito(a.conferindo)}` : i?.fila ? `IA ligada. ${i.fila} na fila.` : i ? "IA ligada. Nada na fila." : "";
-  texto($("#ajuda-diz"), diz); $("#ajuda-diz").hidden = !diz;
-  const t = d.querySelector(".trilho"); t.hidden = pct === null; if (pct !== null) t.firstChild.style.transform = `scaleX(${pct / 100})`;
-  $("#ajuda-liga").hidden = !!i || !(l?.total > 0);
-  texto($("#ajuda-conta"), [a.certas && `${a.certas} no tempo do som`, a.corrigidas && `${a.corrigidas} delas corrigida${a.corrigidas > 1 ? "s" : ""}`, a.feitas && `${a.feitas} feita${a.feitas > 1 ? "s" : ""} pela IA`].filter(Boolean).join(" · "));
-}
-function pintaVersao(v) {
-  const n = v?.nova; $("#nova").hidden = !n; texto($("#versao"), v ? "Versão " + v.atual : "");
-  if (n) { texto($("#nova h2"), `Versão ${n.versao} disponível`); troca($("#nova ul"), n.novidades.map(x => cria("li", "", x))); }
-}
-
-const CONTA = {conferindo: "Entrando no OpenSubtitles…", ligada: "Conta do OpenSubtitles ligada.", limite: "Conta ligada. O limite de downloads de hoje acabou; volta sozinho.",
-  fora: "Conta guardada, mas o OpenSubtitles não responde agora. Volta sozinho."};
-let abri = null;  // o que a pessoa escolheu; sem escolha, fica aberto enquanto falta a conta
-const depois = v => { try { return v === undefined ? localStorage.getItem("sem-conta") : localStorage.setItem("sem-conta", v); } catch { return null; } };
-function pintaConta(l) {
-  const c = $("#conta"); c.hidden = !l || !!l.erro; if (c.hidden) return;
-  const e = l.conta, falta = !e || e === "recusada", aberta = e !== "conferindo" && (abri ?? (e === "recusada" || !e && depois() !== "1"));
-  const perto = falta ? $("#parados") : $("#legendas"); if (c.nextElementSibling !== perto) perto.before(c);  // sem conta, no alto; com conta, junto das legendas
-  c.classList.toggle("pronta", !aberta && e !== "recusada"); $("#acesso").hidden = !aberta;
-  const s = $("#estado-conta"); s.hidden = e === "recusada";
-  texto(s, CONTA[e] || "Sem conta, os filmes recebem quase só legendas em inglês. Entre com uma conta grátis do OpenSubtitles para buscar também em português.");
-  const r = $("#recusada"), t = e === "recusada" ? "O OpenSubtitles recusou o usuário ou a senha. Confira e tente de novo." : ""; if (r.textContent !== t) avisa(r, t);
-  const b = $("#abre-conta"); b.hidden = e === "conferindo"; b.setAttribute("aria-expanded", aberta);
-  texto(b, aberta ? (e ? "Fechar" : "Agora não") : falta ? "Entrar ou criar conta" : "Trocar a conta");
-  $("#desligar").hidden = !e; for (const x of $("#acesso").querySelectorAll("button")) x.disabled = mandando;
-}
-
-const endereco = p => `http://${location.hostname}:${p}`;
-$("#programas").append(...PROGRAMAS.map(([n, porta, para]) => {
-  const a = cria("a", "", "", cria("i"), cria("span", "", "", cria("b", "", n), cria("small", "", para)));
-  a.dataset.porta = porta; a.dataset.nome = n; return a;
-}));
-for (const a of document.querySelectorAll("[data-porta]")) { a.href = endereco(a.dataset.porta); a.target = "_blank"; a.rel = "noreferrer"; }
-
-function pinta(e) {
-  pintaParados(e.parados); pintaDownloads(e.downloads); pintaLegendas(e.legendas, e.espera_procura); pintaConta(ultimas = e.legendas); pintaVersao(e.versao); pintaPlaca(e.placa); pintaAjudante(e.ajudante, e.legendas);
-  $("#fontes").hidden = e.fontes !== 0;
-  const caidos = [];
-  for (const a of $("#programas").children) {
-    const v = e.programas[a.dataset.nome]; a.className = v === undefined ? "" : v ? "ligado" : "desligado";
-    if (v === false) caidos.push(a.dataset.nome);
-    texto(a.querySelector("small"), v === false ? "não está respondendo" : PROGRAMAS.find(x => x[0] === a.dataset.nome)[2]);
-  }
-  const livre = e.disco; texto($("#disco"), livre == null ? "" : tamanho(livre) + " livres para vídeos" + (livre < 20e9 ? ". Está acabando: apague algo no Jellyfin." : ""));
-  const baixando = e.downloads?.lista?.filter(x => x.situacao === "baixando").length || 0;
-  texto($("#titulo"), e.parados.some(p => p.situacao === "parado") ? "Precisa de você" : caidos.length ? caidos[0] + " parou" : baixando ? (baixando === 1 ? "1 a caminho" : baixando + " a caminho") : "Boa sessão");
-}
-
-async function acompanha() {
-  clearTimeout(relogio);
-  if (document.hidden) return;
-  try {
-    const [cod, e] = await chama("situacao");
-    if (cod === 401) return mostra(false);
-    if (cod !== 200) throw 0;
-    falhas = 0; if (!dentro) mostra(true); avisa($("#aviso")); pinta(e);
-  } catch {
-    if (++falhas === 3) { if (!dentro) mostra(true); texto($("#titulo"), "Sem sinal"); avisa($("#aviso"), "O servidor não está respondendo. Veja se ele está ligado."); }
-  }
-  relogio = setTimeout(acompanha, 2500);
-}
-document.addEventListener("visibilitychange", () => { if (!document.hidden && $("#entrar").hidden) acompanha(); });
-
-async function faz(caminho, corpo) {
-  try {
-    const [cod, r] = await chama(caminho, corpo);
-    if (cod === 401) return mostra(false);
-    if (r.erro) era.delete($("#parados ul"));  // devolve os botões
-    await acompanha(); if (r.erro) avisa($("#aviso"), r.erro);
-  } catch { era.delete($("#parados ul")); avisa($("#aviso"), "O servidor não está respondendo. Tente de novo."); }
-}
-$("#entrar").addEventListener("submit", async ev => {
-  ev.preventDefault();
-  const onde = $("#entrar .erro"), b = $("#entrar button"); avisa(onde); b.disabled = true;
-  try {
-    const [cod, r] = await chama("entrar", {usuario: $("#usuario").value.trim(), senha: $("#senha").value});
-    if (cod === 200) { $("#senha").value = ""; await acompanha(); } else { avisa(onde, r.erro); $("#senha").select(); }
-  } catch { avisa(onde, "O servidor não está respondendo. Veja se ele está ligado."); }
-  b.disabled = false;
-});
-$("#parados").addEventListener("click", ev => {
-  const b = ev.target.closest("button"); if (!b) return;
-  if (b.dataset.pergunta || b.dataset.nao) {
-    certeza = b.dataset.nao ? null : {id: b.dataset.id, opcao: +b.dataset.opcao, nome: b.dataset.nome};
-    pintaParados(parados); $("#parados button[data-nao]")?.focus(); return;
-  }
-  const pedido = b.dataset.sim ? certeza : {id: b.dataset.id, opcao: +b.dataset.opcao, nome: b.dataset.nome};
-  certeza = null; for (const x of b.parentNode.children) x.disabled = true;
-  faz("importar", pedido);
-});
-$("#legendas").addEventListener("click", async ev => {
-  const b = ev.target.closest("button.quieto"); if (!b) return;
-  b.disabled = true; await faz("dispensar", {id: b.dataset.chave, sim: b.dataset.sim === "1"}); b.disabled = false;
-});
-$("#procurar").addEventListener("click", () => { procurei = Date.now(); $("#procurar").disabled = true; faz("procurar", {agora: true}); });
-async function mandaConta(corpo) {
-  const onde = $("#conta form .erro"); avisa(onde); mandando = true; for (const b of $("#acesso").querySelectorAll("button")) b.disabled = true;
-  try {
-    const [cod, r] = await chama("conta", corpo);
-    if (cod === 401) mostra(false);
-    else if (cod === 200) { $("#site-usuario").value = $("#site-senha").value = ""; abri = null; }
-    else avisa(onde, r.erro);
-  } catch { avisa(onde, "O servidor não está respondendo. Tente de novo."); }
-  mandando = false; if (dentro) await acompanha();
-}
-$("#conta form").addEventListener("submit", ev => { ev.preventDefault(); mandaConta({usuario: $("#site-usuario").value.trim(), senha: $("#site-senha").value}); });
-$("#desligar").addEventListener("click", () => mandaConta({desligar: true}));
-$("#abre-conta").addEventListener("click", ev => {
-  abri = $("#acesso").hidden; depois(abri ? "0" : "1"); pintaConta(ultimas); if (abri) $("#site-usuario").focus(); else ev.target.focus();
-});
-$("#sair").addEventListener("click", async () => { try { await chama("sair", {agora: true}); } catch {} clearTimeout(relogio); mostra(false); });
-acompanha();
-</script>
+<div id="sem-servidor" role="alertdialog" aria-labelledby="t-sem" aria-describedby="d-sem" hidden><div>
+  <h2 id="t-sem"></h2>
+  <p id="d-sem"></p>
+  <div class="opcoes"><button type="button" id="de-novo">Tentar de novo</button><button type="button" class="quieto" id="vpn" hidden>Abrir o Tailscale</button><button type="button" class="quieto" id="muda">Ajustes</button></div>
+  <p class="calmo" id="tentando" role="status"></p>
+</div></div>
+<script src="app/pecas.js"></script>
+<script src="app/inicio.js"></script>
+<script src="app/ajustes.js"></script>
 </body>
 </html>

@@ -54,7 +54,7 @@ rad("command", {"name": "RefreshMonitoredDownloads"})
 r, i = espera(lambda: (lambda l: l if len(l) == 2 else None)({x["nome"][:3]: x for x in pag("/situacao")[1]["parados"]}), 130)
 diz("os dois downloads parados aparecem", bool(r), f"{i}s", {k: (v["motivo"], v["opcoes"]) for k, v in (r or {}).items()})
 if r:
-    diz("só sugere quando o nome é parecido", not r["Unt"]["opcoes"] and [o["nome"] for o in r["Big"]["opcoes"]] == ["Big Buck Bunny (2008)"])
+    diz("só sugere quando o nome é parecido", [[o["nome"] for o in r[k]["opcoes"] if o["tipo"] == "importa"] for k in ("Unt", "Big")] == [[], ["Big Buck Bunny (2008)"]])
     x = r["Big"]; diz("confirma pela página", pag("/importar", {"id": x["id"], "opcao": 0, "nome": "Big Buck Bunny (2008)"})[0] == 200)
     _, i = espera(lambda: any(z["id"] == x["id"] and z["situacao"] == "guardado" for z in pag("/situacao")[1]["parados"]))
     diz("guardado na biblioteca", rad("movie")[0]["hasFile"], f"{i}s")

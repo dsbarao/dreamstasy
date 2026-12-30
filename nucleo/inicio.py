@@ -1,10 +1,11 @@
 """Pagina inicial: mostra downloads, o que parou e as legendas que faltam. Entra quem administra o Jellyfin, com a mesma senha.
 As chaves dos programas ficam aqui dentro; a tela so recebe nomes, motivos e numeros."""
-import base64, hashlib, http.cookies, json, os, re, secrets, threading, time, urllib.parse
+import hashlib, http.cookies, json, os, re, secrets, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import configura as c, parados, prepara
 
 PORTA = int(os.environ.get("DS_PORTA_INICIO", "7777"))
+API = 1                     # muda quando /situacao ou os pedidos deixam de servir para um app mais antigo
 PAGINA = os.environ.get("DS_PAGINA", "/pagina/inicio.html")
 RITMO = float(os.environ.get("DS_RITMO", "1"))  # so os testes mudam
 VALE = 30 * 86400           # segundos sem uso ate pedir a senha de novo
@@ -19,6 +20,7 @@ GUARDA = os.path.join(prepara.CONFIG, "inicio", "dispensados.json")
 FONTES = os.path.join(prepara.CONFIG, "inicio", "fontes.json")
 PLACA = os.path.join(prepara.CONFIG, "inicio", "placa.json")     # o instalador diz se a IA serve para este computador
 TELA = os.path.join(prepara.CONFIG, "legendas", "tela.json")
+SESSOES = os.path.join(prepara.CONFIG, "inicio", "sessoes.json")
 sessoes, erradas = {}, {}   # resumo do cookie -> ultimo uso; endereco -> (quantas, quando)
 ultimo_olhar = 0.0
 procurou = 0.0
@@ -323,6 +325,22 @@ def vigia(nome, olha):
 resume = lambda cookie: hashlib.sha256(cookie.encode()).hexdigest()
 
 
+def guarda_sessoes():
+    """So os resumos: quem ler o arquivo nao consegue entrar com eles. Se o disco falhar, vale ate o proximo reinicio. Chame com a trava."""
+    try:
+        prepara.grava_novo(SESSOES, json.dumps(sessoes))
+    except OSError:
+        pass
+
+
+def le_sessoes():
+    try:
+        with open(SESSOES, encoding="utf-8") as f:
+            return {k: float(v) for k, v in json.load(f).items() if re.fullmatch(r"[0-9a-f]{64}", k) and 0 <= time.time() - v < VALE}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
+
+
 def entra(u, s, de):
     """Devolve (codigo, resposta, cookie)."""
     with entrada:  # uma tentativa por vez
@@ -349,16 +367,22 @@ def entra(u, s, de):
         for k in [k for k, v in sessoes.items() if agora - v > VALE]:
             del sessoes[k]
         sessoes[resume(cookie)] = agora
+        guarda_sessoes()
     return 200, {}, cookie
 
 
+TIPOS = {"css": "text/css", "js": "text/javascript"}
+REGRA = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self'; "
+         "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+
+
 def carrega():
-    with open(PAGINA, encoding="utf-8") as f:
-        html = f.read()
-    marca = lambda tag: " ".join("'sha256-" + base64.b64encode(hashlib.sha256(x.encode()).digest()).decode() + "'"
-                                 for x in re.findall(rf"<{tag}>(.*?)</{tag}>", html, re.S))
-    return html.encode(), (f"default-src 'none'; script-src {marca('script')}; style-src {marca('style')}; img-src data:; connect-src 'self'; "
-                           "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+    """Le uma vez a pagina e as partes dela. So o que esta aqui pode ser pedido."""
+    pasta = os.path.join(os.path.dirname(PAGINA), "app")
+    r = {"/app/" + n: (TIPOS[n.split(".")[-1]], open(os.path.join(pasta, n), "rb").read()) for n in sorted(os.listdir(pasta)) if re.fullmatch(r"[a-z]+\.(css|js)", n)}
+    with open(PAGINA, "rb") as f:
+        r["/"] = ("text/html", f.read())
+    return r
 
 
 class Inicio(BaseHTTPRequestHandler):
@@ -389,15 +413,18 @@ class Inicio(BaseHTTPRequestHandler):
         with trava:
             if k not in sessoes or time.time() - sessoes[k] > VALE:
                 return None
-            sessoes[k] = time.time()
+            velha, sessoes[k] = sessoes[k], time.time()
+            if sessoes[k] - velha > 3600:            # depois de um tempo sem uso, renova tambem no disco
+                guarda_sessoes()
         return k
 
     def do_GET(self):
         global ultimo_olhar
-        if self.path == "/":
-            return self.fala(200, HTML, "text/html")
-        if self.path == "/saude":
-            return self.fala(200, {})
+        if self.path in PARTES:
+            tipo, corpo = PARTES[self.path]
+            return self.fala(200, corpo, tipo)
+        if self.path == "/saude":                   # e por aqui que o app reconhece o servidor
+            return self.fala(200, {"dreamstasy": True, "api": API})
         if self.path != "/situacao":
             return self.fala(404, {})
         if not self.sessao():
@@ -412,7 +439,7 @@ class Inicio(BaseHTTPRequestHandler):
                 p = json.load(f)
         except (OSError, ValueError):
             p = None
-        self.fala(200, dict(estado, ajudante=a, placa=p, parados=parados.resumo(), espera_procura=falta))
+        self.fala(200, dict(estado, api=API, ajudante=a, placa=p, parados=parados.resumo(), espera_procura=falta))
 
     do_HEAD = do_GET
 
@@ -441,6 +468,7 @@ class Inicio(BaseHTTPRequestHandler):
         if self.path == "/sair":
             with trava:
                 sessoes.pop(k, None)
+                guarda_sessoes()
             return self.fala(200, {}, cookie="")
         if self.path == "/importar":
             ok = parados.pede_importar(d.get("id"), d.get("opcao"), d.get("nome"))
@@ -470,7 +498,8 @@ class Inicio(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    HTML, REGRA = carrega()
+    PARTES = carrega()
+    sessoes.update(le_sessoes())
     for nome, olha in (("downloads", olha_downloads), ("legendas", olha_legendas), ("maquina", olha_maquina), ("versao", olha_novidades),
                        ("radarr", lambda: olha_parados("radarr")), ("sonarr", lambda: olha_parados("sonarr"))):
         threading.Thread(target=vigia, args=(nome, olha), daemon=True).start()

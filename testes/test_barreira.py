@@ -1,5 +1,5 @@
 """Planta dados falsos em um repositorio temporario e exige que a barreira os pare."""
-import os, subprocess, sys, tempfile, unittest
+import os, subprocess, sys, tempfile, unittest, zipfile
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BARREIRA = os.path.join(RAIZ, "ferramentas", "barreira.py")
@@ -36,6 +36,12 @@ class Barreira(unittest.TestCase):
                 r = self.roda("preparado")
                 self.assertEqual(r.returncode, 1, nome)
                 self.assertNotIn(texto, r.stdout)
+
+    def test_olha_dentro_do_app(self):
+        f = os.path.join(self.t.name, "x.apk")
+        for dados, cod in ((b"nada\0demais", 0), (b"\0\0 192.168." + b"1.44 ", 1), (b"\0" + "FulanoFicticio".encode("utf-16le"), 1), (b'\0"sha-1":"' + b"ab12" * 10 + b'"', 0), (b"\0 " + b"ab12" * 10, 1)):
+            with zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED) as z: z.writestr("classes.dex", dados)
+            with self.subTest(dados): self.assertEqual(self.roda("apk", f).returncode, cod)
 
     def test_barra_nome_imagem_e_mensagem(self):
         self.poe(b"\x89PNG\r\n\0\0\0\0tEXtAuthor\0x", "i.png")

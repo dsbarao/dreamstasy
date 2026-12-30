@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O servidor de casa fala HTTP simples, e o endereco e digitado pela pessoa; por isso HTTP fica liberado.
+     O app so carrega dentro dele a propria pagina; qualquer outro link abre fora (Principal.java). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

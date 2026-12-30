@@ -1,0 +1,10 @@
+{
+  "versao": 1,
+  "nome": "1.0",
+  "novidades": [
+    "Primeira versão: a página inicial no celular, com sete temas"
+  ],
+  "tamanho": 62643,
+  "sha256": "da9a4739e11e8667f9f9ba78c10a5fda6a841e9853334d875bbda30e7038aff4",
+  "arquivo": "https://github.com/dsbarao/dreamstasy/releases/download/app-1.0/dreamstasy.apk"
+}
